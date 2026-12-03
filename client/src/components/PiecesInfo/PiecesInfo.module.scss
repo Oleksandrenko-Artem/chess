@@ -1,0 +1,108 @@
+@use '/src/common/styles/templates' as *;
+@use '/src/common/styles/mixins' as *;
+@use '/src/common/styles/widths' as *;
+
+.wrapper {
+  display: flex;
+  flex-direction: column;
+  width: min(920px, calc(100% - 32px));
+  margin: 0 auto 36px;
+  padding: 12px 0;
+  h2 {
+    text-align: center;
+  }
+  > button {
+    @extend %btn-style;
+    @include button-style($buttonWidthThird, $buttonHeight, $padding);
+    margin: 12px auto 0;
+  }
+  .pieces-block {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 0.9fr);
+    gap: clamp(16px, 3vw, 28px);
+    align-items: stretch;
+    .pieces-panel {
+      display: flex;
+      flex-direction: row;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      min-width: 0;
+      min-height: 400px;
+      padding: 16px;
+      border: 1px solid var(--border-color);
+      border-radius: var(--panel-radius);
+      background-color: var(--surface-color);
+      box-shadow: var(--panel-shadow);
+      box-sizing: border-box;
+      .piece-button {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 3px;
+        border: 2px solid transparent;
+        border-radius: 9px;
+        background: transparent;
+        cursor: pointer;
+        transition:
+          background-color 0.2s ease,
+          border-color 0.2s ease;
+        &:hover,
+        &:focus-visible {
+          border-color: var(--accent-color);
+          background: var(--surface-raised);
+          outline: none;
+        }
+      }
+      .selected {
+        border-color: var(--accent-color);
+        background: var(--surface-raised);
+      }
+      .pawn {
+        width: clamp(42px, 5.5vh, 58px);
+        height: clamp(36px, 4.5vh, 48px);
+      }
+      .other-piece {
+        width: clamp(48px, 7vh, 68px);
+        height: clamp(42px, 6vh, 58px);
+      }
+    }
+    .pieces-caption {
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-start;
+      box-sizing: border-box;
+      min-width: 0;
+      min-height: 400px;
+      padding: clamp(20px, 4vw, 36px);
+      border: 1px solid var(--border-color);
+      border-radius: var(--panel-radius);
+      color: var(--text-color);
+      background-color: var(--surface-color);
+      box-shadow: var(--panel-shadow);
+      h3 {
+        margin: 0 0 12px;
+        color: var(--accent-color);
+        font-size: clamp(1.35rem, 3vw, 1.8rem);
+      }
+      p {
+        margin: 0;
+        color: var(--text-secondary);
+        line-height: 1.7;
+      }
+    }
+  }
+}
+
+@media screen and (max-width: 700px) {
+  .wrapper .pieces-block {
+    grid-template-columns: minmax(0, 1fr);
+    .pieces-panel {
+      min-height: 280px;
+    }
+    .pieces-caption {
+      min-height: 280px;
+    }
+  }
+}

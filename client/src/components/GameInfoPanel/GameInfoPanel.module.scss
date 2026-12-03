@@ -27,6 +27,7 @@
       @extend %flex-row;
       justify-content: center;
       flex-wrap: wrap;
+      gap: 10px;
       padding: 10px;
       .img-style {
         @extend %btn-style;
@@ -36,12 +37,9 @@
         border-radius: 0%;
         padding: $cardGap;
         background: var(--btn-style-color);
-        background-size: 400% 400%;
-        animation: gradientFlow 7s ease infinite;
 
         &.active {
           background: var(--btn-hover);
-          animation: none;
         }
       }
     }
@@ -60,8 +58,14 @@
         font-size: $fontSizeFirst;
       }
     }
+    .bot-start {
+      button {
+        @extend %btn-style;
+        @include button-style($buttonWidthThird, $buttonHeight, $padding);
+      }
+    }
     .active {
-      --btn-style-color: rgb(100, 185, 255);
+      --btn-style-color: var(--accent-color);
     }
   }
   .game-status {
@@ -88,7 +92,7 @@
       @include button-style($buttonWidthThird, $linkLineHeight, $padding);
     }
     span {
-      color: black;
+      color: var(--text-color);
       font-weight: bold;
       font-size: $containerPadding;
     }

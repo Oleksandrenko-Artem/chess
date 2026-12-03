@@ -1,3 +1,13 @@
 .footer {
-    text-align: center;
+  padding: 18px 24px;
+  border-top: 1px solid var(--border-color);
+  background-color: var(--surface-color);
+  color: var(--text-secondary);
+  text-align: center;
+
+  h3 {
+    margin: 0;
+    font-size: 0.95rem;
+    font-weight: 500;
+  }
 }

@@ -6,6 +6,11 @@
 
 .home {
   @extend %flex-column;
+  width: min(1120px, calc(100% - 32px));
+  margin: 0 auto 36px;
+  h2 {
+    margin: 2rem 0 1.4rem;
+  }
 }
 .profile {
   display: flex;
@@ -58,18 +63,18 @@
         margin: $zero;
       }
       button {
-        @include button-style(200px, $buttonHeight, $buttonPadding);
+        @include button-style(200px, $buttonHeight, 0px);
         @extend %btn-style;
       }
     }
     .upload-btn {
-      @include button-style($buttonWidthThird, $buttonHeight, $buttonPadding);
+      @include button-style($buttonWidthThird, $buttonHeight, 0px);
           @extend %btn-style;
           margin-bottom: $buttonPadding;
     }
     .account-btns {
       button {
-        @include button-style($buttonWidthThird, $buttonHeight, $buttonPadding);
+        @include button-style($buttonWidthThird, $buttonHeight, 0px);
           @extend %btn-style;
           margin-right: $buttonPadding;
       }
@@ -178,20 +183,53 @@
 .position-wrapper {
   @extend %flex-column;
 }
+.users-table-wrapper {
+  width: 100%;
+  overflow-x: auto;
+  border: 1px solid var(--border-color);
+  border-radius: var(--panel-radius);
+  background: var(--surface-color);
+}
 .users {
-  @extend %btn-style;
-  width: 95%;
-  padding: $padding;
+  width: 100%;
+  min-width: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: var(--panel-radius);
+  background: var(--surface-color);
+  color: var(--text-color);
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 0.95rem;
+  font-weight: 500;
+  cursor: default;
   th,
   td {
-    @extend %btn-style;
-    width: $minWrapperHeight;
-    height: $linkLineHeight;
+    width: auto;
+    height: 56px;
+    padding: 10px 14px;
+    border: 0;
+    border-bottom: 1px solid var(--border-color);
+    border-radius: 0;
+    background: transparent;
+    color: var(--text-color);
     text-align: center;
   }
+  th {
+    background: var(--surface-raised);
+    color: var(--accent-color);
+    font-size: 0.8rem;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+  tbody tr:last-child td {
+    border-bottom: 0;
+  }
   @media screen and (max-width: $m) {
+    min-width: 620px;
     td {
       height: 50px;
+      padding: 8px;
     }
   }
   .home-page-user-photo {
@@ -258,13 +296,20 @@
   display: flex;
   flex-direction: column;
   padding: $cardGap;
+  border: 1px solid var(--border-color);
+  border-radius: var(--panel-radius);
+  background: var(--surface-color);
+  color: var(--text-color);
   cursor: pointer;
   transition:
     transform 0.3s ease,
     box-shadow 0.3s ease;
   &:hover {
     transform: translateY(-5px);
-    box-shadow: 0 $containerGap 16px rgba(0, 0, 0, 0.2);
+    border-color: var(--accent-color);
+    background: var(--surface-raised);
+    box-shadow: var(--panel-shadow);
+    color: var(--text-color);
   }
   .game-card-header {
     @extend %flex-between;
@@ -356,12 +401,12 @@
       h4 {
         margin: 4px $zero;
         font-size: 1.1em;
-        color: $white;
+        color: var(--text-color);
       }
       p {
         margin: 4px $zero;
         font-size: 0.9em;
-        color: $white;
+        color: var(--text-secondary);
       }
     }
   }

@@ -3,16 +3,16 @@ import { createFourPlayerPosition } from "./helpers/fourPlayer";
 
 export const BOARD_STYLES = {
     standart: {
-        light: "#F0D8B7",
-        dark: "#7e5539",
+        light: "#e3ebe0",
+        dark: "#628066",
     },
     classic: {
-        light: "#FFFFFF",
-        dark: "#000000",
+        light: "#acacac",
+        dark: "#272727",
     },
     shatranj: {
-        light: "#ff5e00",
-        dark: "#ff5e00",
+        light: "#ff9d64",
+        dark: "#ff9d64",
     },
     violet: {
         light: "linear-gradient(160deg, #fa67ff 0%, #df00cc 25%, #800e8f 50%, #df00cc 75%, #fa67ff 100%)",

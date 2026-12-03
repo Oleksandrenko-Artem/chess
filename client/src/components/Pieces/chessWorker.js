@@ -268,16 +268,20 @@ const getCheckerCaptureInfo = (position, move) => {
 const makeMoveOnBoard = (position, move) => {
     const piece = position[move.rank][move.file];
     const captured = position[move.targetRank][move.targetFile];
-    const checkerCapture = getCheckerCaptureInfo(position, move);
+    const captureInfo =
+        getCheckerCaptureInfo(position, move) ||
+        (move.isEnPassant
+            ? { captureRank: move.rank, captureFile: move.targetFile }
+            : null);
     position[move.targetRank][move.targetFile] = piece;
     position[move.rank][move.file] = "";
 
     let removedPiece = null;
     let captureRank = null;
     let captureFile = null;
-    if (checkerCapture) {
-        captureRank = checkerCapture.captureRank;
-        captureFile = checkerCapture.captureFile;
+    if (captureInfo) {
+        captureRank = captureInfo.captureRank;
+        captureFile = captureInfo.captureFile;
         removedPiece = position[captureRank][captureFile];
         position[captureRank][captureFile] = "";
     }
@@ -612,26 +616,16 @@ const getMoveAnalysis = ({
     gameVariant,
     depth,
     lastMove,
+    nextPosition,
 }) => {
     if (!lastMove) return null;
 
-    const moves = arbiter.getBoardValidMoves({
+    const legalMoves = arbiter.getBoardValidMoves({
         position,
         prevPosition,
         playerColor: playerTurn,
         castleDirection,
         gameVariant,
-    });
-    const legalMoves = moves.filter((move) => {
-        const piece = position[move.rank]?.[move.file];
-        if (!piece) return false;
-        const captured = position[move.targetRank]?.[move.targetFile];
-        position[move.targetRank][move.targetFile] = piece;
-        position[move.rank][move.file] = "";
-        const isCheck = arbiter.isKingInCheck({ position, playerColor: playerTurn });
-        position[move.rank][move.file] = piece;
-        position[move.targetRank][move.targetFile] = captured;
-        return !isCheck;
     });
 
     const scoredMoves = [];
@@ -654,13 +648,27 @@ const getMoveAnalysis = ({
     const candidateMoves = searchOptions
         ? orderedMoves.slice(0, searchOptions.rootMoves)
         : orderedMoves;
+    const matchesPositionTransition = (move) => {
+        if (!nextPosition) return true;
+
+        const piece = position[move.rank]?.[move.file];
+        const nextPiece = nextPosition[move.targetRank]?.[move.targetFile];
+
+        return (
+            piece?.startsWith(playerTurn) &&
+            nextPosition[move.rank]?.[move.file] !== piece &&
+            nextPiece?.startsWith(playerTurn) &&
+            position[move.targetRank]?.[move.targetFile] !== nextPiece
+        );
+    };
     const playedMove = legalMoves.find(
         (move) =>
             move.rank === lastMove.fromRank &&
             move.file === lastMove.fromFile &&
             move.targetRank === lastMove.toRank &&
-            move.targetFile === lastMove.toFile,
-    );
+            move.targetFile === lastMove.toFile &&
+            matchesPositionTransition(move),
+    ) || legalMoves.find(matchesPositionTransition);
     if (playedMove && !candidateMoves.includes(playedMove)) {
         candidateMoves.push(playedMove);
     }
@@ -688,13 +696,7 @@ const getMoveAnalysis = ({
     );
     const bestScore = orderedScores[0]?.score;
     const secondBestScore = orderedScores[1]?.score;
-    const playedResult = scoredMoves.find(
-        ({ move }) =>
-            move.rank === lastMove.fromRank &&
-            move.file === lastMove.fromFile &&
-            move.targetRank === lastMove.toRank &&
-            move.targetFile === lastMove.toFile,
-    );
+    const playedResult = scoredMoves.find(({ move }) => move === playedMove);
     if (!playedResult || !Number.isFinite(bestScore)) return null;
 
     const moveLoss = Math.max(
@@ -788,6 +790,7 @@ self.onmessage = async (e) => {
                     gameVariant,
                     depth,
                     lastMove,
+                    nextPosition: positions[index + 1],
                 })
                 : null;
 

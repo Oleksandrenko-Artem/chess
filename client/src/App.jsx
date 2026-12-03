@@ -59,6 +59,8 @@ import AchievementsPage from "./pages/AchievementsPage";
 import CollectionsPage from "./pages/CollectionsPage";
 import ModernShatranjPage from "./pages/ModernShatranjPage";
 import AnalysisPage from "./pages/AnalysisPage";
+import PiecesInfo from "./components/PiecesInfo/PiecesInfo";
+import PiecesPage from "./pages/PiecesPage";
 
 function App() {
   const dispathUser = useDispatch();
@@ -470,8 +472,8 @@ function App() {
   useEffect(() => {
     if (typeof window === "undefined") return;
 
-    const DEFAULT_LIGHT_COLOR = "#F0D8B7";
-    const DEFAULT_DARK_COLOR = "#7e5539";
+    const DEFAULT_LIGHT_COLOR = "#e3ebe0";
+    const DEFAULT_DARK_COLOR = "#628066";
 
     const savedStyle = localStorage.getItem("boardStyle");
 
@@ -612,6 +614,9 @@ function App() {
           )}
           {user && (
             <Route path="/analysis" element={<AnalysisPage />} />
+          )}
+          {user && (
+            <Route path="/pieces-info" element={<PiecesPage />} />
           )}
           {user && <Route path="/collections" element={<CollectionsPage />} />}
           <Route path="*" element={<NotFoundPage />} />

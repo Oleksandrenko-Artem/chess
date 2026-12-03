@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { useSelector } from "react-redux";
+import { useNavigate } from "react-router-dom";
 import { useAppContext } from "../../contexts/Context";
 import Pieces from "../Pieces/Pieces";
 import Promotion from "../Promotion/Promotion";
@@ -19,6 +20,7 @@ const ChessBoard = (props) => {
   const { status } = props;
   const { t } = useTranslation();
   const { appState } = useAppContext();
+  const navigate = useNavigate();
   const user = useSelector((state) => state.users.user);
   const boardSize = appState.boardSize;
   const [window, setWindow] = useState(false);
@@ -402,11 +404,13 @@ const ChessBoard = (props) => {
         <div className={styles["chess-div"]}>
           <div
             className={styles["board-wrapper"]}
-            onMouseDown={handleMouseDown}
-            onMouseUp={handleMouseUp}
-            onContextMenu={(e) => e.preventDefault()}
           >
-            <div className={styles["chess-board"]}>
+            <div
+              className={styles["chess-board"]}
+              onMouseDown={handleMouseDown}
+              onMouseUp={handleMouseUp}
+              onContextMenu={(e) => e.preventDefault()}
+            >
               {localStorage.getItem("chess_variant") !== "special" &&
                 status !== "Ongoing" &&
                 status !== "Promotion" &&
@@ -419,6 +423,30 @@ const ChessBoard = (props) => {
                         alt={status.replace(" wins", "")}
                       />
                     )}
+                    {user?._id && appState.movesList?.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          navigate("/analysis", {
+                            state: {
+                              positions: appState.position,
+                              moves: appState.movesList,
+                              lastMoves: appState.lastMoveHistory,
+                              castleDirections:
+                                appState.castleDirectionHistory,
+                              castleDirection: appState.castleDirection,
+                              gameVariant:
+                                localStorage.getItem("chess_variant"),
+                              playerColor:
+                                localStorage.getItem("chess_side") ||
+                                appState.orientation,
+                            },
+                          })
+                        }
+                      >
+                        {t("game_info_panel.analysis")}
+                      </button>
+                    )}
                     <button onClick={onClickStartNew}>
                       {t("game_info_panel.close")}
                     </button>
@@ -430,66 +458,66 @@ const ChessBoard = (props) => {
                 selectedPiece={props.selectedPiece}
                 onPiecePlaced={props.onPiecePlaced}
               />
+              <svg
+                style={{
+                  position: "absolute",
+                  top: 0,
+                  left: 0,
+                  width: "100%",
+                  height: "100%",
+                  pointerEvents: "none",
+                  zIndex: 10,
+                }}
+              >
+                <defs>
+                  <marker
+                    id="arrowhead"
+                    markerWidth="4"
+                    markerHeight="3"
+                    refX="2"
+                    refY="1.5"
+                    orient="auto"
+                  >
+                    <polygon points="0 0, 4 1.5, 0 3" fill={arrowColor} />
+                  </marker>
+                </defs>
+                {highlightedSquares.map((square, index) => {
+                  const pt = getSquareCenter(square);
+                  const cellSize = 100 / boardSize;
+
+                  const x = parseFloat(pt.x) - cellSize / 2;
+                  const y = parseFloat(pt.y) - cellSize / 2;
+
+                  return (
+                    <rect
+                      key={`square-${index}`}
+                      x={`${x}%`}
+                      y={`${y}%`}
+                      width={`${cellSize}%`}
+                      height={`${cellSize}%`}
+                      fill={squareColor}
+                      fillOpacity="0.5"
+                    />
+                  );
+                })}
+                {arrows.map((arrow, index) => {
+                  const startPt = getSquareCenter(arrow.start);
+                  const endPt = getSquareCenter(arrow.end);
+                  return (
+                    <line
+                      key={index}
+                      x1={startPt.x}
+                      y1={startPt.y}
+                      x2={endPt.x}
+                      y2={endPt.y}
+                      stroke={arrowColor}
+                      strokeWidth="8"
+                      markerEnd="url(#arrowhead)"
+                    />
+                  );
+                })}
+              </svg>
             </div>
-            <svg
-              style={{
-                position: "absolute",
-                top: 0,
-                left: 0,
-                width: "100%",
-                height: "100%",
-                pointerEvents: "none",
-                zIndex: 10,
-              }}
-            >
-              <defs>
-                <marker
-                  id="arrowhead"
-                  markerWidth="4"
-                  markerHeight="3"
-                  refX="2"
-                  refY="1.5"
-                  orient="auto"
-                >
-                  <polygon points="0 0, 4 1.5, 0 3" fill={arrowColor} />
-                </marker>
-              </defs>
-              {highlightedSquares.map((square, index) => {
-                const pt = getSquareCenter(square);
-                const cellSize = 100 / boardSize;
-
-                const x = parseFloat(pt.x) - cellSize / 2;
-                const y = parseFloat(pt.y) - cellSize / 2;
-
-                return (
-                  <rect
-                    key={`square-${index}`}
-                    x={`${x}%`}
-                    y={`${y}%`}
-                    width={`${cellSize}%`}
-                    height={`${cellSize}%`}
-                    fill={squareColor}
-                    fillOpacity="0.5"
-                  />
-                );
-              })}
-              {arrows.map((arrow, index) => {
-                const startPt = getSquareCenter(arrow.start);
-                const endPt = getSquareCenter(arrow.end);
-                return (
-                  <line
-                    key={index}
-                    x1={startPt.x}
-                    y1={startPt.y}
-                    x2={endPt.x}
-                    y2={endPt.y}
-                    stroke={arrowColor}
-                    strokeWidth="8"
-                    markerEnd="url(#arrowhead)"
-                  />
-                );
-              })}
-            </svg>
           </div>
           <div className={styles["promotion-div"]}>
             <Promotion />

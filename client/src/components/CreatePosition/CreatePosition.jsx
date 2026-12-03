@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from "react";
+import { useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { useAppContext } from "../../contexts/Context";
 import { useSelector, useDispatch } from "react-redux";
@@ -62,6 +63,7 @@ const EDITOR_PIECE_TYPES = {
 const CreatePosition = ({ roomWindow, setRoomWindow, onSelectPiece }) => {
   const { appState, dispatch } = useAppContext();
   const { t } = useTranslation();
+  const navigate = useNavigate();
   const isFourPlayer =
     localStorage.getItem("chess_variant") === "four_player_chess";
   const editorPieceColors = ["white", "black", ...FOUR_PLAYER_COLORS];
@@ -99,10 +101,10 @@ const CreatePosition = ({ roomWindow, setRoomWindow, onSelectPiece }) => {
       return [];
     }
   });
-  const DEFAULT_LIGHT_COLOR = "rgba(240, 216, 183, 1)";
-  const DEFAULT_DARK_COLOR = "rgba(126, 85, 57, 1)";
-  const DEFAULT_ARROW_COLOR = "rgba(255, 170, 0, 0.85)";
-  const DEFAULT_SQUARE_COLOR = "rgba(0, 17, 255, 0.5)";
+  const DEFAULT_LIGHT_COLOR = "rgba(227, 235, 224, 1)";
+  const DEFAULT_DARK_COLOR = "rgba(98, 128, 102, 1)";
+  const DEFAULT_ARROW_COLOR = "rgba(155, 221, 116, 0.9)";
+  const DEFAULT_SQUARE_COLOR = "rgba(155, 221, 116, 0.42)";
   const [lightSquareColor, setLightSquareColor] = useState(() =>
     user ? user.boardColor.light : DEFAULT_LIGHT_COLOR,
   );
@@ -305,6 +307,8 @@ const CreatePosition = ({ roomWindow, setRoomWindow, onSelectPiece }) => {
     });
   };
   const handleResetBoardColors = () => {
+    localStorage.setItem("boardStyle", "custom");
+    localStorage.removeItem("board_style");
     setLightSquareColor(DEFAULT_LIGHT_COLOR);
     setDarkSquareColor(DEFAULT_DARK_COLOR);
     document.documentElement.style.setProperty(
@@ -582,6 +586,9 @@ const CreatePosition = ({ roomWindow, setRoomWindow, onSelectPiece }) => {
       localStorage.setItem("boardSize", newSize.toString());
     }
   };
+  const handlePiecesInfo = () => {
+    navigate('/pieces-info');
+  };
   return (
     <div className={styles.wrapper}>
       <div className={styles["btns-div"]}>
@@ -619,16 +626,6 @@ const CreatePosition = ({ roomWindow, setRoomWindow, onSelectPiece }) => {
               {t("header.four-player-chess")}
             </option>
           </select>
-          <button type="button" onClick={handleSaveCustomPreset}>
-            {t("custom_panel.save_position")}
-          </button>
-          <button
-            type="button"
-            onClick={() => deletePreset(preset)}
-            disabled={!preset.startsWith("saved_custom_")}
-          >
-            {t("custom_panel.delete_position")}
-          </button>
           <select
             value={appState.boardSize}
             onChange={handleChangeBoardSize}
@@ -640,12 +637,23 @@ const CreatePosition = ({ roomWindow, setRoomWindow, onSelectPiece }) => {
             <option value={12}>12x12</option>
             <option value={14}>14x14</option>
           </select>
+          <button type="button" onClick={handleSaveCustomPreset}>
+            {t("custom_panel.save_position")}
+          </button>
+          <button
+            type="button"
+            onClick={() => deletePreset(preset)}
+            disabled={!preset.startsWith("saved_custom_")}
+          >
+            {t("custom_panel.delete_position")}
+          </button>
           <button onClick={handleChangeColor} disabled={start === "yes"}>
             {t("custom_panel.change_color")}
           </button>
           <button onClick={handleToggle}>
             {t("custom_panel.rotate_board")}
           </button>
+          <button onClick={handlePiecesInfo}>Описание фигур</button>
           {start === "no" && (
             <>
               <button
@@ -685,6 +693,7 @@ const CreatePosition = ({ roomWindow, setRoomWindow, onSelectPiece }) => {
                 val,
               );
               localStorage.setItem("boardStyle", "custom");
+              localStorage.removeItem("board_style");
             }}
           />
           <input
@@ -698,6 +707,7 @@ const CreatePosition = ({ roomWindow, setRoomWindow, onSelectPiece }) => {
                 val,
               );
               localStorage.setItem("boardStyle", "custom");
+              localStorage.removeItem("board_style");
             }}
           />
           <button
@@ -760,14 +770,14 @@ const CreatePosition = ({ roomWindow, setRoomWindow, onSelectPiece }) => {
           ).map((playerColor) => {
             const hasKing = hasKingForColor(playerColor);
             return (
-                <img
-                  key={playerColor}
-                  src={imageMap[`${playerColor}_king`]}
-                  alt={`${playerColor}_king`}
-                  aria-disabled={!hasKing}
-                  className={`${styles["img-style"]} ${appState.playerTurn === playerColor ? styles["active"] : ""} ${!hasKing ? styles["unavailable"] : ""}`}
-                  onClick={() => handleSelectPlayerColor(playerColor)}
-                />
+              <img
+                key={playerColor}
+                src={imageMap[`${playerColor}_king`]}
+                alt={`${playerColor}_king`}
+                aria-disabled={!hasKing}
+                className={`${styles["img-style"]} ${appState.playerTurn === playerColor ? styles["active"] : ""} ${!hasKing ? styles["unavailable"] : ""}`}
+                onClick={() => handleSelectPlayerColor(playerColor)}
+              />
             );
           })}
           {imageMap[`${color}_ferz`] && (
@@ -780,8 +790,7 @@ const CreatePosition = ({ roomWindow, setRoomWindow, onSelectPiece }) => {
           )}
         </div>
       </div>
-      {(isFourPlayer || !["white", "black"].includes(color)) &&
-        !promotion && (
+      {(isFourPlayer || !["white", "black"].includes(color)) && !promotion && (
         <div className={styles["piece-list"]} onClick={handlePieceClick}>
           {EDITOR_PIECE_TYPES[piecesStyle] ? (
             <div>
@@ -821,9 +830,7 @@ const CreatePosition = ({ roomWindow, setRoomWindow, onSelectPiece }) => {
           )}
         </div>
       )}
-      {!isFourPlayer &&
-        color === "white" &&
-        !promotion && (
+      {!isFourPlayer && color === "white" && !promotion && (
         <div className={styles["piece-list"]} onClick={handlePieceClick}>
           {piecesStyle === "standart" && (
             <div>
@@ -1106,9 +1113,7 @@ const CreatePosition = ({ roomWindow, setRoomWindow, onSelectPiece }) => {
           )}
         </div>
       )}
-      {!isFourPlayer &&
-        color === "black" &&
-        !promotion && (
+      {!isFourPlayer && color === "black" && !promotion && (
         <div className={styles["piece-list"]} onClick={handlePieceClick}>
           {piecesStyle === "standart" && (
             <div>

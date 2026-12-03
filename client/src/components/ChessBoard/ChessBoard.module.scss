@@ -1,6 +1,7 @@
 @use "/src/common/styles/templates" as *;
 @use "/src/common/styles/widths" as *;
 @use "/src/common/styles/colors" as *;
+@use "/src/common/styles/mixins" as *;
 
 @keyframes gradientFlow {
   0% {
@@ -100,6 +101,7 @@
       .player-card {
         border-left: 4px solid var(--player-color);
         background: rgba(255, 255, 255, 0.82);
+        color: #18221a;
       }
     }
     .four-player-card {
@@ -171,7 +173,7 @@
   @extend %block-absolute;
   width: calc($containerWidth + 1px);
   height: calc($containerWidth + 1px);
-  background-color: $errorColor;
+  background-color: rgba(223, 0, 0, 0.58);
   z-index: 1;
 }
 .highlight::after {
@@ -180,7 +182,7 @@
   @extend %block-absolute;
   width: calc($containerWidth + 1px);
   height: calc($containerWidth + 1px);
-  background-color: green;
+  background-color: rgba(75, 202, 1, 0.58);
   z-index: 5;
 }
 .check::after {
@@ -189,7 +191,7 @@
   @extend %block-absolute;
   width: calc($containerWidth + 1px);
   height: calc($containerWidth + 1px);
-  background-color: rgb(60, 0, 0);
+  background-color: rgba(148, 0, 0, 0.58);
   z-index: 1;
 }
 .previous::after {
@@ -198,7 +200,7 @@
   @extend %block-absolute;
   width: calc($containerWidth + 1px);
   height: calc($containerWidth + 1px);
-  background-color: yellow;
+  background-color: rgba(202, 189, 0, 0.58);
   z-index: 1;
 }
 .coordinate-number {
@@ -254,7 +256,7 @@
   @extend %panel-style;
   @extend %flex-column;
   justify-content: center;
-  gap: $cardGap;
+  gap: 5px;
   position: absolute;
   width: $containerWidth;
   height: $containerWidth;
@@ -266,8 +268,8 @@
     padding: $buttonPadding;
   }
   button {
+    @include button-style($buttonWidthThird, $buttonHeight, 0px);
     @extend %btn-style;
-    padding: $buttonPadding;
   }
   h2 {
     font-size: 3em;

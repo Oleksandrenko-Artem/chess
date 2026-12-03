@@ -113,6 +113,31 @@ const GameInfoPanel = (props) => {
     dispatch({ type: actionTypes.START_TIMER });
   };
   const onClickExit = () => {
+    const isActiveGame =
+      appState.status === statusMap.ongoing ||
+      appState.status === statusMap.promotion;
+
+    if (
+      appState.isMultiplayer &&
+      isActiveGame &&
+      !isFourPlayerGame()
+    ) {
+      const playerSide =
+        localStorage.getItem("chess_side") || appState.orientation;
+      const winnerSide = playerSide === "white" ? "black" : "white";
+
+      if (socket && appState.roomId) {
+        socket.emit("leaveGame", { roomId: appState.roomId });
+        localStorage.removeItem("roomId");
+      }
+
+      dispatch({
+        type: actionTypes.SET_STATUS,
+        payload: statusMap[winnerSide],
+      });
+      return;
+    }
+
     const updateValues = getEarlyExitLossUpdate();
     if (updateValues) {
       reduxDispatch(updateUserThunk({ id: user._id, values: updateValues }));
@@ -150,6 +175,22 @@ const GameInfoPanel = (props) => {
     }
   };
   const onClickStartNew = () => {
+    const isActiveGame =
+      appState.status === statusMap.ongoing ||
+      appState.status === statusMap.promotion;
+
+    if (appState.isVsBot && isActiveGame) {
+      const playerSide =
+        localStorage.getItem("chess_side") || appState.orientation;
+      const winnerSide = playerSide === "white" ? "black" : "white";
+
+      dispatch({
+        type: actionTypes.SET_STATUS,
+        payload: statusMap[winnerSide],
+      });
+      return;
+    }
+
     const updateValues = getEarlyExitLossUpdate();
     if (updateValues) {
       reduxDispatch(updateUserThunk({ id: user._id, values: updateValues }));
@@ -387,6 +428,8 @@ const GameInfoPanel = (props) => {
   const unlockedSets = user?.achievements?.pieceSets || {};
   const isAdmin = user?.role === "admin";
   const isFourPlayer = isFourPlayerGame();
+  const isActiveGame =
+    status === statusMap.ongoing || status === statusMap.promotion;
 
   const pieceOptions = [
     { value: "standart", label: t("style_panel.standart"), unlocked: true },
@@ -478,7 +521,7 @@ const GameInfoPanel = (props) => {
                 <option value="3">3</option>
               </select>
             </div>
-            <div>
+            <div className={styles['bot-start']}>
               <button onClick={onClickStart} disabled={!selectedColor}>
                 {t("game_info_panel.start")}
               </button>
@@ -493,29 +536,6 @@ const GameInfoPanel = (props) => {
             </div>
             <Timer />
             <div className={styles["buttons-div"]}>
-              {user?._id &&
-                status !== statusMap.ongoing &&
-                status !== statusMap.promotion && (
-                  <button
-                    onClick={() =>
-                      navigate("/analysis", {
-                        state: {
-                          positions: appState.position,
-                          moves: appState.movesList,
-                          lastMoves: appState.lastMoveHistory,
-                          castleDirections: appState.castleDirectionHistory,
-                          castleDirection: appState.castleDirection,
-                          gameVariant: localStorage.getItem("chess_variant"),
-                          playerColor:
-                            localStorage.getItem("chess_side") ||
-                            appState.orientation,
-                        },
-                      })
-                    }
-                  >
-                    {t("game_info_panel.analysis")}
-                  </button>
-                )}
               <h3>{t("style_panel.board_style")}</h3>
               <select value={boardStyle} onChange={handleBoardStyleChange}>
                 <option value="standart">{t("style_panel.standart")}</option>
@@ -567,11 +587,15 @@ const GameInfoPanel = (props) => {
               </button>
               {!appState?.isMultiplayer ? (
                 <button onClick={onClickStartNew}>
-                  {t("game_info_panel.start_again")}
+                  {appState?.isVsBot && isActiveGame
+                    ? t("game_info_panel.surrender")
+                    : t("game_info_panel.start_again")}
                 </button>
               ) : (
                 <button onClick={onClickExit}>
-                  {t("game_info_panel.exit")}
+                  {isActiveGame && !isFourPlayer
+                    ? t("game_info_panel.surrender")
+                    : t("game_info_panel.exit")}
                 </button>
               )}
             </div>

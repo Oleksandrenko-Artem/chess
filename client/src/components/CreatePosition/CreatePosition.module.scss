@@ -30,7 +30,7 @@
       height: 5vh;
     }
     button {
-      width: $buttonWidth;
+      width: $buttonWidthFourth;
     }
     select:disabled,
     button:disabled {
@@ -40,13 +40,8 @@
     }
     select {
       width: 25vh;
-      background: var(--btn-style-color);
-      background-size: 400% 400%;
-      animation: gradientFlow 7s ease-in-out infinite;
-      &:hover {
-        background: var(--btn-hover);
-        animation: none;
-      }
+      background: var(--surface-raised);
+      color: var(--text-color);
     }
     input[type="color"] {
       width: 5vh;
@@ -105,12 +100,9 @@
       width: 34px;
       height: 28.05px;
       @extend %btn-style;
-      background: var(--btn-style-color);
-      background-size: 400% 400%;
-      animation: gradientFlow 7s ease-in-out infinite;
+      background: var(--surface-raised);
       &:hover {
         background: var(--btn-hover);
-        animation: none;
       }
     }
   }
@@ -132,17 +124,12 @@
     }
     select {
       width: 25vh;
-      background: var(--btn-style-color);
-      background-size: 400% 400%;
-      animation: gradientFlow 7s ease-in-out infinite;
-      &:hover {
-        background: var(--btn-hover);
-        animation: none;
-      }
+      background: var(--surface-raised);
+      color: var(--text-color);
     }
   }
   .active {
-    --btn-style-color: rgb(100, 185, 255);
+    --btn-style-color: var(--accent-color);
   }
   .unavailable {
     opacity: 0.4;

@@ -6,12 +6,16 @@
 .header {
   display: flex;
   flex-direction: column;
-  padding: $padding;
+  gap: 12px;
+  padding: 14px clamp(14px, 3vw, 36px);
+  background-color: var(--surface-color);
+  border-bottom: 1px solid var(--border-color);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
   .header-logo {
     @extend %flex-between;
-    gap: $padding;
+    gap: $containerPadding;
     a {
-      font-size: 1.8em;
+      font-size: clamp(1.25rem, 2vw, 1.8rem);
       font-weight: 700;
       img {
         width: $imgHeight;
@@ -22,15 +26,17 @@
       display: flex;
       align-items: end;
       flex-wrap: nowrap;
+      gap: 8px;
     }
     .sign {
       display: flex;
       align-items: center;
       flex-wrap: wrap;
-      gap: $padding;
+      gap: 8px;
       .user-image {
         @extend %flex-center;
-        width: $linkLineHeight;
+        width: $buttonHeight;
+        height: $buttonHeight;
         img {
           width: 26px;
           height: 26px;
@@ -41,11 +47,17 @@
       button {
         @extend %btn-style;
       }
-      a {
+      a:hover {
+        color: var(--button-text-color);
+      }
+      > a:not(.user-image) {
         @include link-style($linkWidth, $buttonHeight, $linkLineHeight);
+        width: auto;
+        min-width: 88px;
+        padding: 0 14px;
       }
       button {
-        @include button-style($buttonWidth, $buttonHeight, $buttonPadding);
+        @include button-style(auto, $buttonHeight, 0 14px);
       }
     }
   }
@@ -61,14 +73,19 @@
       display: flex;
       flex-direction: row;
       flex-wrap: wrap;
-      gap: $buttonPadding;
+      gap: 8px;
       padding: $zero;
       .active-nav {
-        --btn-style-color: rgb(100, 185, 255);
+        --btn-style-color: var(--accent-hover);
       }
       a {
         @extend %btn-style;
         @include link-style($linkWidth, $buttonHeight, $linkLineHeight);
+        width: auto;
+        padding: 0 14px;
+        &:hover {
+          color: var(--button-text-color);
+        }
       }
     }
     .style-panel {
@@ -76,17 +93,17 @@
       flex-direction: row;
       gap: $buttonPadding;
       .btn {
-        @include button-style($imgHeight, $buttonHeight, $buttonPadding);
+        @include button-style($imgHeight, $buttonHeight, 4px);
         @extend %btn-style;
         @extend %flex-center;
         img {
-          width: 35px;
-          height: 25px;
+          width: 28px;
+          height: 28px;
           border-radius: var(--btn-radius);
         }
       }
       .btn-second {
-        @include button-style($buttonWidthSecond, $buttonHeight, $buttonPadding);
+        @include button-style($buttonWidthSecond, $buttonHeight, 0px);
         @extend %btn-style;
       }
     }
@@ -94,6 +111,26 @@
   @media screen and (max-width: $x) {
     .style-panel {
       padding-top: $buttonPadding;
+    }
+  }
+  @media screen and (max-width: 680px) {
+    .header-logo {
+      align-items: flex-start;
+      flex-direction: column;
+      .sign {
+        width: 100%;
+      }
+    }
+    .header-nav {
+      align-items: flex-start;
+      flex-direction: column;
+      nav {
+        width: 100%;
+      }
+      .style-panel {
+        flex-wrap: wrap;
+        padding-top: 0;
+      }
     }
   }
 }

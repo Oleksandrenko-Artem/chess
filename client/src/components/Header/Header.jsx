@@ -11,7 +11,7 @@ const Header = (props) => {
   const navigate = useNavigate();
   const { onPlaySpecial, onPlayMultiplayer, start, setStart } = props;
   const { user } = useSelector((state) => state.users);
-  const initialTheme = localStorage.getItem("theme") || "light";
+  const initialTheme = localStorage.getItem("theme") || "dark";
   const initialStyle = localStorage.getItem("style") || "new";
   const { t, i18n } = useTranslation();
   const [theme, setTheme] = useState(initialTheme);

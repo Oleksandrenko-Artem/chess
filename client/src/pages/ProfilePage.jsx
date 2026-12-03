@@ -158,7 +158,7 @@ const ProfilePage = () => {
           {!avatar && (
             <div className={styles["avatar-div"]}>
               <img
-                src={`${IMAGE_SRC.OTHER}/account.png`}
+                src={`${IMAGE_SRC.SRC_OTHER}/account.png`}
                 alt="Default Avatar"
                 className={styles["default-avatar"]}
               />
