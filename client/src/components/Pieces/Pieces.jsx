@@ -457,6 +457,7 @@ const Pieces = ({
               position: currentPosition,
               playerColor: color,
               gameVariant: "four_player_chess",
+              eliminatedColors: previousEliminatedColors,
             }),
         )
       : [];
@@ -537,10 +538,15 @@ const Pieces = ({
       position: currentPosition,
     });
     const isCheckerCapture = Boolean(checkerCaptureInfo);
+    const targetPiece = currentPosition?.[targetRank]?.[targetFile];
+    const isEliminatedTarget =
+      isFourPlayer &&
+      (appState.eliminatedColors || []).includes(targetPiece?.split("_")[0]);
     const isCaptureMove =
       !isNew &&
+      !isEliminatedTarget &&
       (isCheckerCapture ||
-        Boolean(currentPosition?.[targetRank]?.[targetFile]));
+        Boolean(targetPiece));
     const captureRank = isCheckerCapture
       ? checkerCaptureInfo.captureRank
       : targetRank;
@@ -548,7 +554,11 @@ const Pieces = ({
       ? checkerCaptureInfo.captureFile
       : targetFile;
 
-    if (!isNew && currentPosition[captureRank][captureFile]) {
+    if (
+      !isNew &&
+      !isEliminatedTarget &&
+      currentPosition[captureRank][captureFile]
+    ) {
       let capturedPiece = getActualPiece(
         currentPosition[captureRank][captureFile],
       );
@@ -666,29 +676,17 @@ const Pieces = ({
         eliminatedColors = [...eliminatedColors, capturedKing.split("_")[0]];
       }
 
-      getConfiguredPlayerColors(currentPosition).forEach((color) => {
-        if (
-          !hasFourPlayerKing(newPosition, color) ||
-          eliminatedColors.includes(color)
-        )
-          return;
-        const isInCheck = arbiter.isKingInCheck({
-          position: newPosition,
-          playerColor: color,
-          gameVariant: "four_player_chess",
-        });
-        const legalMoves = arbiter.getBoardValidMoves({
-          position: newPosition,
-          playerColor: color,
-          prevPosition: currentPosition,
-          castleDirection: appState.castleDirection,
-          gameVariant: "four_player_chess",
-        });
-        if (isInCheck && legalMoves.length === 0) {
-          wasCheckmate = true;
-          eliminatedColors = [...eliminatedColors, color];
-        }
+      const checkmatedColors = arbiter.getFourPlayerCheckmatedColors({
+        position: newPosition,
+        playerColors: getConfiguredPlayerColors(currentPosition),
+        prevPosition: currentPosition,
+        castleDirection: appState.castleDirection,
+        eliminatedColors,
       });
+      if (checkmatedColors.length > 0) {
+        wasCheckmate = true;
+        eliminatedColors = [...eliminatedColors, ...checkmatedColors];
+      }
     }
     const continuedChecker =
       !isEditorMode &&
@@ -822,6 +820,7 @@ const Pieces = ({
               position: newPosition,
               playerColor: color,
               gameVariant: "four_player_chess",
+              eliminatedColors,
             }),
         )
       : [];
@@ -952,6 +951,7 @@ const Pieces = ({
       prevPosition: prevPositionRef.current,
       castleDirection: appState.castleDirection,
       gameVariant,
+      eliminatedColors: appState.eliminatedColors || [],
     });
 
     if (allMoves.length === 0) {
@@ -962,6 +962,7 @@ const Pieces = ({
         prevPosition: prevPositionRef.current,
         positionHistory,
         gameVariant,
+        eliminatedColors: appState.eliminatedColors || [],
       });
 
       if (gameStatus !== status.ongoing) {
@@ -1113,6 +1114,7 @@ const Pieces = ({
             position,
             playerColor: color,
             gameVariant: "four_player_chess",
+            eliminatedColors: appState.eliminatedColors || [],
           }),
       )
         .map((color) => getKingPosition({ position, playerColor: color }))

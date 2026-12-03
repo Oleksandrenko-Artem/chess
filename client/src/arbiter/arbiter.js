@@ -4,6 +4,7 @@ import { areSameColorBishops, findPieceCoords, generatePositionHash } from "../h
 import {
     getConfiguredPlayerColors,
     getFourPlayerPawnDoubleMove,
+    hasFourPlayerKing,
     isFourPlayerGame,
 } from "../helpers/fourPlayer";
 
@@ -17,9 +18,41 @@ const fourPlayerPawnDirection = {
     green: [1, 0],
     red: [0, 1],
 };
+const getPositionWithoutEliminatedPieces = (
+    position,
+    gameVariant,
+    eliminatedColors = [],
+) => {
+    if (!isFourPlayerGame(gameVariant) || eliminatedColors.length === 0) {
+        return position;
+    }
+
+    const eliminated = new Set(eliminatedColors);
+    return position.map((rank) =>
+        rank.map((piece) =>
+            piece &&
+            piece !== 'brick' &&
+            eliminated.has(piece.split('_')[0])
+                ? ''
+                : piece,
+        ),
+    );
+};
 
 const arbiter = {
-    getBoardValidMoves: function ({ position, playerColor, prevPosition, castleDirection, gameVariant }) {
+    getBoardValidMoves: function ({
+        position,
+        playerColor,
+        prevPosition,
+        castleDirection,
+        gameVariant,
+        eliminatedColors = [],
+    }) {
+        position = getPositionWithoutEliminatedPieces(
+            position,
+            gameVariant,
+            eliminatedColors,
+        );
         const allMoves = [];
         const boardSize = position?.length || 8;
         const isFourPlayer = isFourPlayerGame(gameVariant);
@@ -193,6 +226,7 @@ const arbiter = {
             castleDirection: currentCastleDir,
             playerColor,
             gameVariant,
+            eliminatedColors,
         }));
         const variant = gameVariant || (typeof localStorage !== 'undefined'
             ? localStorage.getItem('chess_variant')
@@ -206,8 +240,53 @@ const arbiter = {
         }
         return legalMoves;
     },
-    isSquareAttacked: function ({ position, rank, file, byPlayer }) {
+    getFourPlayerCheckmatedColors: function ({
+        position,
+        playerColors,
+        prevPosition,
+        castleDirection,
+        eliminatedColors = [],
+    }) {
+        return playerColors.filter((playerColor) => {
+            if (
+                eliminatedColors.includes(playerColor) ||
+                !hasFourPlayerKing(position, playerColor)
+            ) {
+                return false;
+            }
+
+            const isInCheck = this.isKingInCheck({
+                position,
+                playerColor,
+                gameVariant: 'four_player_chess',
+                eliminatedColors,
+            });
+            if (!isInCheck) return false;
+
+            return this.getBoardValidMoves({
+                position,
+                playerColor,
+                prevPosition,
+                castleDirection,
+                gameVariant: 'four_player_chess',
+                eliminatedColors,
+            }).length === 0;
+        });
+    },
+    isSquareAttacked: function ({
+        position,
+        rank,
+        file,
+        byPlayer,
+        gameVariant,
+        eliminatedColors = [],
+    }) {
         try {
+            position = getPositionWithoutEliminatedPieces(
+                position,
+                gameVariant,
+                eliminatedColors,
+            );
             const boardSize = getBoardSize(position);
             for (let r = 0; r < boardSize; r++) {
                 for (let f = 0; f < boardSize; f++) {
@@ -835,7 +914,17 @@ const arbiter = {
         }
         return attacks;
     },
-    isKingInCheck: function ({ position, playerColor, gameVariant }) {
+    isKingInCheck: function ({
+        position,
+        playerColor,
+        gameVariant,
+        eliminatedColors = [],
+    }) {
+        position = getPositionWithoutEliminatedPieces(
+            position,
+            gameVariant,
+            eliminatedColors,
+        );
         const variant = gameVariant || (typeof localStorage !== 'undefined' ? localStorage.getItem('chess_variant') : null);
         const attackers = isFourPlayerGame(variant)
             ? getConfiguredPlayerColors(position).filter((color) => color !== playerColor)
@@ -863,7 +952,22 @@ const arbiter = {
             }
         }
     },
-    isMoveLegal: function ({ position, piece, fromRank, fromFile, toRank, toFile, playerColor, gameVariant }) {
+    isMoveLegal: function ({
+        position,
+        piece,
+        fromRank,
+        fromFile,
+        toRank,
+        toFile,
+        playerColor,
+        gameVariant,
+        eliminatedColors = [],
+    }) {
+        position = getPositionWithoutEliminatedPieces(
+            position,
+            gameVariant,
+            eliminatedColors,
+        );
         const newPosition = position.map(row => [...row]);
 
         newPosition[fromRank][fromFile] = '';
@@ -905,7 +1009,12 @@ const arbiter = {
                 return false;
             }
         }
-        return !this.isKingInCheck({ position: newPosition, playerColor, gameVariant });
+        return !this.isKingInCheck({
+            position: newPosition,
+            playerColor,
+            gameVariant,
+            eliminatedColors,
+        });
     },
 
     getRegularMoves: function ({ position, prevPosition, castleDirection, piece, rank, file }) {
@@ -999,11 +1108,24 @@ const arbiter = {
         );
         return filteredMoves;
     },
-    getGameStatus: function ({ position, playerColor, castleDirection, prevPosition, positionHistory = [], gameVariant }) {
+    getGameStatus: function ({
+        position,
+        playerColor,
+        castleDirection,
+        prevPosition,
+        positionHistory = [],
+        gameVariant,
+        eliminatedColors = [],
+    }) {
         try {
             const variant = gameVariant || (typeof localStorage !== 'undefined'
                 ? localStorage.getItem('chess_variant')
                 : null);
+            position = getPositionWithoutEliminatedPieces(
+                position,
+                variant,
+                eliminatedColors,
+            );
             const currentHash = generatePositionHash(position, playerColor, castleDirection);
 
             const repetitions = positionHistory.filter(hash => hash === currentHash).length;
@@ -1016,7 +1138,12 @@ const arbiter = {
                 return playerColor === 'white' ? status.black : status.white;
             }
 
-            const isInCheck = this.isKingInCheck({ position, playerColor, gameVariant: variant });
+            const isInCheck = this.isKingInCheck({
+                position,
+                playerColor,
+                gameVariant: variant,
+                eliminatedColors,
+            });
             let hasLegalMove = false;
             const boardSize = getBoardSize(position);
             for (let r = 0; r < boardSize; r++) {

@@ -96,29 +96,17 @@ const PromotionBox = ({ onClosePromotion }) => {
       }
       let wasCheckmate = false;
       if (isFourPlayer) {
-        getConfiguredPlayerColors(newPosition).forEach((playerColor) => {
-          if (
-            eliminatedColors.includes(playerColor) ||
-            !hasFourPlayerKing(newPosition, playerColor)
-          )
-            return;
-          const isInCheck = arbiter.isKingInCheck({
-            position: newPosition,
-            playerColor,
-            gameVariant: "four_player_chess",
-          });
-          const legalMoves = arbiter.getBoardValidMoves({
-            position: newPosition,
-            playerColor,
-            prevPosition: currentPosition,
-            castleDirection: newCastleDirection,
-            gameVariant: "four_player_chess",
-          });
-          if (isInCheck && legalMoves.length === 0) {
-            wasCheckmate = true;
-            eliminatedColors = [...eliminatedColors, playerColor];
-          }
+        const checkmatedColors = arbiter.getFourPlayerCheckmatedColors({
+          position: newPosition,
+          playerColors: getConfiguredPlayerColors(newPosition),
+          prevPosition: currentPosition,
+          castleDirection: newCastleDirection,
+          eliminatedColors,
         });
+        if (checkmatedColors.length > 0) {
+          wasCheckmate = true;
+          eliminatedColors = [...eliminatedColors, ...checkmatedColors];
+        }
       }
       const nextPlayer = isFourPlayer
         ? getNextFourPlayerTurn(
@@ -155,6 +143,7 @@ const PromotionBox = ({ onClosePromotion }) => {
               position: newPosition,
               playerColor: nextPlayer,
               gameVariant: "four_player_chess",
+              eliminatedColors,
             })
           : false;
       const newMove = getNewMoveNotation({

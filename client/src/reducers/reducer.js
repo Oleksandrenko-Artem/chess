@@ -70,12 +70,14 @@ export const reducer = (state, action) => {
                         position: previousPosition,
                         playerColor: color,
                         gameVariant: 'four_player_chess',
+                        eliminatedColors: state.eliminatedColors || [],
                     });
 
                     const isNowInCheck = arbiter.isKingInCheck({
                         position: currentPosition,
                         playerColor: color,
                         gameVariant: 'four_player_chess',
+                        eliminatedColors: action.payload.eliminatedColors ?? state.eliminatedColors ?? [],
                     });
 
                     return !wasInCheck && isNowInCheck;

@@ -86,6 +86,7 @@ const Piece = ({ rank, file, piece, imageSrc, className = "" }) => {
         prevPosition: prevBoard,
         castleDirection,
         gameVariant,
+        eliminatedColors: appState.eliminatedColors || [],
       })
       .filter((move) => move.rank === rank && move.file === file)
       .map((move) => [move.targetRank, move.targetFile]);

@@ -10,7 +10,7 @@ const vite = await createServer({
   configFile: false,
   root: clientRoot,
   optimizeDeps: { entries: [], noDiscovery: true },
-  server: { middlewareMode: true },
+  server: { middlewareMode: true, hmr: false },
   appType: "custom",
 });
 const [{ evaluatePosition, quiescence }, { default: arbiter }] =
