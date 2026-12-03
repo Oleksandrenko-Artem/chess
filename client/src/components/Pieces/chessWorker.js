@@ -719,7 +719,9 @@ const getMoveAnalysis = ({
             ? bestScore - secondBestScore
             : secondBestScore - bestScore
         : Infinity;
+    const forcedMove = legalMoves.length === 1;
     const uniqueBest =
+        !forcedMove &&
         moveLoss <= 10 &&
         bestMoveGap >= 500 &&
         bestPlayerScore >= 0 &&
@@ -739,6 +741,7 @@ const getMoveAnalysis = ({
             toFile: orderedScores[0].move.targetFile,
         },
         uniqueBest,
+        forcedMove,
         isSacrifice:
             uniqueBest &&
             playerAdvantage >= 500 &&

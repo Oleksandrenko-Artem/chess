@@ -97,7 +97,7 @@
       grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: 4px;
       width: 100%;
-      padding: 4px;
+      padding: 2px;
       .player-card {
         border-left: 4px solid var(--player-color);
         background: rgba(255, 255, 255, 0.82);

@@ -28,14 +28,20 @@ const getMoveColor = (move, lastMove, previousPosition) => {
 };
 
 const getMoveAnnotation = (moveAnalysis) => {
+  if (!moveAnalysis) return null;
+
   const {
     moveLoss,
     evaluationChange,
     uniqueBest,
     isSacrifice,
     missedChance,
-  } = moveAnalysis || {};
-  if (!Number.isFinite(moveLoss)) return null;
+    forcedMove,
+  } = moveAnalysis;
+  if (!Number.isFinite(moveLoss)) {
+    return { symbol: "=", quality: "normal" };
+  }
+  if (forcedMove) return { symbol: "=", quality: "normal" };
   if (missedChance) return { symbol: "x", quality: "missedChance" };
   if (moveLoss > 300) return { symbol: "??", quality: "blunder" };
   if (moveLoss > 200) return { symbol: "?", quality: "mistake" };
@@ -49,7 +55,7 @@ const getMoveAnnotation = (moveAnalysis) => {
 };
 
 const formatMoveLoss = (moveLoss) =>
-  Number.isFinite(moveLoss) ? `${(moveLoss / 100).toFixed(2)}` : "—";
+  Number.isFinite(moveLoss) ? `${(moveLoss / 100).toFixed(2)}` : "=";
 
 const formatSquare = (rank, file, boardSize) =>
   `${String.fromCharCode(97 + file)}${boardSize - rank}`;
@@ -190,6 +196,7 @@ const AnalysisPage = () => {
           color,
           notation:
             typeof move === "string" ? move : move?.text || "—",
+          hasAnalysis: Boolean(moveAnalysis),
           moveLoss,
           annotation: getMoveAnnotation(moveAnalysis),
         };
@@ -456,7 +463,9 @@ const AnalysisPage = () => {
                     <span>
                       {Number.isFinite(currentMoveLoss)
                         ? `${formatMoveLoss(currentMoveLoss)} ${t("analysis.pawns")}`
-                        : t("analysis.engine_pending")}
+                        : currentMoveAnalysis
+                          ? "="
+                          : t("analysis.engine_pending")}
                     </span>
                     {recommendedMove && (
                       <span className={styles.bestAlternative}>
@@ -535,7 +544,7 @@ const AnalysisPage = () => {
                       </span>
                     )}
                     <span className={styles.moveLoss}>
-                      {Number.isFinite(row.moveLoss)
+                      {row.hasAnalysis
                         ? formatMoveLoss(row.moveLoss)
                         : ""}
                     </span>
