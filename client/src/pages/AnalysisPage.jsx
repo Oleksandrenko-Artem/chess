@@ -42,7 +42,7 @@ const getMoveAnnotation = (moveAnalysis) => {
     return { symbol: "=", quality: "normal" };
   }
   if (forcedMove) return { symbol: "=", quality: "normal" };
-  if (missedChance) return { symbol: "x", quality: "missedChance" };
+  if (missedChance) return { symbol: "×", quality: "missedChance" };
   if (moveLoss > 300) return { symbol: "??", quality: "blunder" };
   if (moveLoss > 200) return { symbol: "?", quality: "mistake" };
   if (moveLoss > 100) return { symbol: "?!", quality: "inaccuracy" };
@@ -341,7 +341,7 @@ const AnalysisPage = () => {
               y1={arrowStart.y}
               x2={arrowEnd.x}
               y2={arrowEnd.y}
-              strokeWidth="8"
+              strokeWidth="6"
               markerEnd="url(#best-move-arrow-head)"
             />
           </svg>

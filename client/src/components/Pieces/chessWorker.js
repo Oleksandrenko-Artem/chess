@@ -48,14 +48,35 @@ const KING_POSITION_TABLE = [
 ];
 
 const MAX_QUIESCENCE_MOVES = 20;
+const MAX_QUIESCENCE_DEPTH = 12;
+const STALEMATE_WIN_VARIANTS = new Set([
+    "shatranj",
+    "shatranj960",
+    "shatranj_modern",
+    "checkers_v2",
+    "new_chess",
+    "new_chess960",
+]);
 const transpositionTable = new Map();
 
 if (transpositionTable.size > 300000)
     transpositionTable.clear();
 
-const getTableKey = (position, depth, isMaximizing, castleDirection, gameVariant, qDepth = 0) => {
+const getTableKey = (
+    position,
+    prevPosition,
+    depth,
+    isMaximizing,
+    castleDirection,
+    gameVariant,
+    qDepth = 0,
+) => {
     const playerColor = isMaximizing ? "white" : "black";
-    return `${generatePositionHash(position, playerColor, castleDirection)}|${depth}|${qDepth}|${isMaximizing}|${gameVariant || ""}`;
+    const positionHash = generatePositionHash(position, playerColor, castleDirection);
+    const previousPositionHash = prevPosition
+        ? generatePositionHash(prevPosition, playerColor, castleDirection)
+        : "";
+    return `${positionHash}|${previousPositionHash}|${depth}|${qDepth}|${isMaximizing}|${gameVariant || ""}`;
 };
 
 const getMovePriority = (position, move) => {
@@ -334,10 +355,8 @@ const sortMovesByCapture = (position, moves) => {
     });
 };
 
-const getCaptureMoves = (position, moves, playerColor) => {
-    return moves.filter((move) => {
-        return isCaptureMove(position, move) && isMoveLegal(position, move, playerColor);
-    });
+const getCaptureMoves = (position, moves) => {
+    return moves.filter((move) => isCaptureMove(position, move));
 };
 
 const quiescence = (
@@ -352,93 +371,136 @@ const quiescence = (
     searchOptions = null,
 ) => {
     const playerColor = isMaximizing ? "white" : "black";
-    const tableKey = getTableKey(position, 0, isMaximizing, castleDirection, gameVariant, qDepth);
+    const tableKey = getTableKey(
+        position,
+        prevPosition,
+        0,
+        isMaximizing,
+        castleDirection,
+        gameVariant,
+        qDepth,
+    );
     const cached = transpositionTable.get(tableKey);
-    if (cached !== undefined) {
-        return cached;
+    if (cached?.bound === "exact") {
+        return cached.score;
     }
 
     const standPat = evaluatePosition(position, gameVariant);
-    if (qDepth >= (searchOptions?.quiescenceDepth ?? 5)) {
-        transpositionTable.set(tableKey, standPat);
+    const inCheck = arbiter.isKingInCheck({
+        position,
+        playerColor,
+        gameVariant,
+    });
+    const legalMoves = arbiter.getBoardValidMoves({
+        position,
+        playerColor,
+        castleDirection,
+        prevPosition,
+        gameVariant,
+    });
+    const tableDepth = searchOptions?.quiescenceDepth ?? 5;
+
+    if (legalMoves.length === 0) {
+        if (!inCheck && !STALEMATE_WIN_VARIANTS.has(gameVariant)) {
+            transpositionTable.set(tableKey, { score: 0, bound: "exact" });
+            return 0;
+        }
+        const mateScore = isMaximizing
+            ? -1000000 + qDepth
+            : 1000000 - qDepth;
+        transpositionTable.set(tableKey, { score: mateScore, bound: "exact" });
+        return mateScore;
+    }
+
+    if (!inCheck && qDepth >= tableDepth) {
+        transpositionTable.set(tableKey, { score: standPat, bound: "exact" });
         return standPat;
     }
-    if (isMaximizing) {
+
+    const alphaOriginal = alpha;
+    const betaOriginal = beta;
+    if (!inCheck && isMaximizing) {
         if (standPat >= beta) return standPat;
         if (alpha < standPat) alpha = standPat;
-    } else {
+    } else if (!inCheck) {
         if (standPat <= alpha) return standPat;
         if (beta > standPat) beta = standPat;
     }
 
-    const captureMoves = sortMovesByCapture(
-        position,
-        getCaptureMoves(
-            position,
-            arbiter.getBoardValidMoves({
-                position,
-                playerColor,
-                castleDirection,
-                prevPosition,
-            }),
-            playerColor
-        )
-    ).slice(0, searchOptions?.quiescenceMoves ?? MAX_QUIESCENCE_MOVES);
+    const tacticalMoves = inCheck
+        ? legalMoves
+        : getCaptureMoves(position, legalMoves);
+    const orderedMoves = sortMovesByCapture(position, tacticalMoves);
+    const maxMoves = searchOptions?.quiescenceMoves ?? MAX_QUIESCENCE_MOVES;
+    const searchMoves = inCheck
+        ? orderedMoves
+        : orderedMoves.slice(0, maxMoves);
 
-    if (captureMoves.length === 0) {
-        transpositionTable.set(tableKey, standPat);
+    if (searchMoves.length === 0) {
+        transpositionTable.set(tableKey, { score: standPat, bound: "exact" });
         return standPat;
     }
 
+    const reachedHardLimit = qDepth >= MAX_QUIESCENCE_DEPTH;
     if (isMaximizing) {
-        let maxEval = standPat;
-        for (const move of captureMoves) {
+        let maxEval = inCheck ? -Infinity : standPat;
+        for (const move of searchMoves) {
             const piece = position[move.rank][move.file];
+            const previousPosition = position.map((row) => [...row]);
             const moveState = makeMoveOnBoard(position, move);
-            const evalScore = quiescence(
-                position,
-                false,
-                alpha,
-                beta,
-                castleDirection,
-                position,
-                gameVariant,
-                qDepth + 1,
-                searchOptions,
-            );
+            const evalScore = reachedHardLimit
+                ? evaluatePosition(position, gameVariant)
+                : quiescence(
+                    position,
+                    false,
+                    alpha,
+                    beta,
+                    castleDirection,
+                    previousPosition,
+                    gameVariant,
+                    qDepth + 1,
+                    searchOptions,
+                );
             unmakeMoveOnBoard(position, move, piece, moveState);
 
             maxEval = Math.max(maxEval, evalScore);
             alpha = Math.max(alpha, evalScore);
             if (beta <= alpha) break;
         }
+        if (maxEval > alphaOriginal && maxEval < betaOriginal) {
+            transpositionTable.set(tableKey, { score: maxEval, bound: "exact" });
+        }
         return maxEval;
     }
 
-    let minEval = standPat;
-    for (const move of captureMoves) {
+    let minEval = inCheck ? Infinity : standPat;
+    for (const move of searchMoves) {
         const piece = position[move.rank][move.file];
+        const previousPosition = position.map((row) => [...row]);
         const moveState = makeMoveOnBoard(position, move);
-        const evalScore = quiescence(
-            position,
-            true,
-            alpha,
-            beta,
-            castleDirection,
-            position,
-            gameVariant,
-            qDepth + 1,
-            searchOptions,
-        );
+        const evalScore = reachedHardLimit
+            ? evaluatePosition(position, gameVariant)
+            : quiescence(
+                position,
+                true,
+                alpha,
+                beta,
+                castleDirection,
+                previousPosition,
+                gameVariant,
+                qDepth + 1,
+                searchOptions,
+            );
         unmakeMoveOnBoard(position, move, piece, moveState);
 
         minEval = Math.min(minEval, evalScore);
         beta = Math.min(beta, evalScore);
         if (beta <= alpha) break;
     }
-    const result = minEval;
-    transpositionTable.set(tableKey, result);
-    return result;
+    if (minEval > alphaOriginal && minEval < betaOriginal) {
+        transpositionTable.set(tableKey, { score: minEval, bound: "exact" });
+    }
+    return minEval;
 };
 
 const minimax = (
@@ -467,55 +529,53 @@ const minimax = (
     }
 
     const playerColor = isMaximizing ? "white" : "black";
-    const tableKey = getTableKey(position, depth, isMaximizing, castleDirection, gameVariant);
+    const tableKey = getTableKey(
+        position,
+        prevPosition,
+        depth,
+        isMaximizing,
+        castleDirection,
+        gameVariant,
+    );
     const cached = transpositionTable.get(tableKey);
-    if (cached !== undefined) {
-        return cached;
+    if (cached?.bound === "exact") {
+        return cached.score;
     }
 
-    const rawMoves = arbiter.getBoardValidMoves({
+    const moves = arbiter.getBoardValidMoves({
         position,
         playerColor,
         castleDirection,
         prevPosition,
-    });
-
-    const moves = rawMoves.filter((move) => {
-        const piece = position[move.rank][move.file];
-        const captured = position[move.targetRank][move.targetFile];
-        position[move.targetRank][move.targetFile] = piece;
-        position[move.rank][move.file] = "";
-        const isCheck = arbiter.isKingInCheck({ position, playerColor });
-        position[move.rank][move.file] = piece;
-        position[move.targetRank][move.targetFile] = captured;
-        return !isCheck;
+        gameVariant,
     });
 
     if (moves.length === 0) {
-        if (arbiter.isKingInCheck({ position, playerColor })) {
+        if (
+            arbiter.isKingInCheck({ position, playerColor, gameVariant }) ||
+            STALEMATE_WIN_VARIANTS.has(gameVariant)
+        ) {
             const result = isMaximizing ? -1000000 + (4 - depth) : 1000000 - (4 - depth);
-            transpositionTable.set(tableKey, result);
+            transpositionTable.set(tableKey, { score: result, bound: "exact" });
             return result;
         }
-        const currentEval = evaluatePosition(position, gameVariant);
-        if (isMaximizing && currentEval > 0) {
-            transpositionTable.set(tableKey, -50000);
-            return -50000;
-        }
-        if (!isMaximizing && currentEval < 0) {
-            transpositionTable.set(tableKey, 50000);
-            return 50000;
-        }
-        transpositionTable.set(tableKey, 0);
+        transpositionTable.set(tableKey, { score: 0, bound: "exact" });
         return 0;
     }
 
+    const alphaOriginal = alpha;
+    const betaOriginal = beta;
     const captureMoves = moves.filter((move) => isCaptureMove(position, move));
     const quietMoves = moves.filter((move) => !isCaptureMove(position, move));
     const orderedMoves = [...captureMoves, ...quietMoves]
         .slice()
-        .sort((a, b) => getMovePriority(position, b) - getMovePriority(position, a))
-    const searchMoves = searchOptions?.maxMoves
+        .sort((a, b) => getMovePriority(position, b) - getMovePriority(position, a));
+    const inCheck = arbiter.isKingInCheck({
+        position,
+        playerColor,
+        gameVariant,
+    });
+    const searchMoves = searchOptions?.maxMoves && !inCheck
         ? orderedMoves.slice(0, searchOptions.maxMoves)
         : orderedMoves;
 
@@ -523,6 +583,7 @@ const minimax = (
         let maxEval = -Infinity;
         for (const move of searchMoves) {
             const piece = position[move.rank][move.file];
+            const previousPosition = position.map((row) => [...row]);
             const captured = makeMoveOnBoard(position, move);
             const evalScore = minimax(
                 position,
@@ -531,7 +592,7 @@ const minimax = (
                 alpha,
                 beta,
                 castleDirection,
-                position,
+                previousPosition,
                 gameVariant,
                 searchOptions,
             );
@@ -541,11 +602,15 @@ const minimax = (
             alpha = Math.max(alpha, evalScore);
             if (beta <= alpha) break;
         }
+        if (maxEval > alphaOriginal && maxEval < betaOriginal) {
+            transpositionTable.set(tableKey, { score: maxEval, bound: "exact" });
+        }
         return maxEval;
     } else {
         let minEval = Infinity;
         for (const move of searchMoves) {
             const piece = position[move.rank][move.file];
+            const previousPosition = position.map((row) => [...row]);
             const captured = makeMoveOnBoard(position, move);
             const evalScore = minimax(
                 position,
@@ -554,7 +619,7 @@ const minimax = (
                 alpha,
                 beta,
                 castleDirection,
-                position,
+                previousPosition,
                 gameVariant,
                 searchOptions,
             );
@@ -564,9 +629,10 @@ const minimax = (
             beta = Math.min(beta, evalScore);
             if (beta <= alpha) break;
         }
-        const result = minEval;
-        transpositionTable.set(tableKey, result);
-        return result;
+        if (minEval > alphaOriginal && minEval < betaOriginal) {
+            transpositionTable.set(tableKey, { score: minEval, bound: "exact" });
+        }
+        return minEval;
     }
 };
 
@@ -633,9 +699,8 @@ const getMoveAnalysis = ({
     const searchOptions =
         depth > 2
             ? {
-                rootMoves: 6,
                 maxMoves: 4,
-                quiescenceDepth: 1,
+                quiescenceDepth: 2,
                 quiescenceMoves: 4,
             }
             : null;
@@ -645,9 +710,7 @@ const getMoveAnalysis = ({
             (a, b) =>
                 getMovePriority(position, b) - getMovePriority(position, a),
         );
-    const candidateMoves = searchOptions
-        ? orderedMoves.slice(0, searchOptions.rootMoves)
-        : orderedMoves;
+    const candidateMoves = orderedMoves;
     const matchesPositionTransition = (move) => {
         if (!nextPosition) return true;
 
@@ -675,6 +738,7 @@ const getMoveAnalysis = ({
 
     for (const move of candidateMoves) {
         const piece = position[move.rank][move.file];
+        const previousPosition = position.map((row) => [...row]);
         const moveState = makeMoveOnBoard(position, move);
         const score = minimax(
             position,
@@ -683,7 +747,7 @@ const getMoveAnalysis = ({
             -Infinity,
             Infinity,
             castleDirection,
-            position,
+            previousPosition,
             gameVariant,
             searchOptions,
         );
@@ -886,3 +950,5 @@ self.onmessage = async (e) => {
 
     self.postMessage({ chosenMove });
 };
+
+export { evaluatePosition, quiescence };

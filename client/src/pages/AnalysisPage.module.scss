@@ -123,7 +123,7 @@
 
   line {
     stroke: #39d878;
-    stroke-width: 2.2;
+    stroke-width: 1.5;
     stroke-linecap: round;
     opacity: 0.88;
   }
@@ -213,19 +213,19 @@
 }
 
 .excellent {
-  color: var(--accent-color);
+  color: rgb(66, 255, 255);
 }
 
 .good {
-  color: var(--accent-color);
+  color: rgb(58, 58, 250);
 }
 
 .right {
-  color: var(--accent-color);
+  color: rgb(90, 255, 90);
 }
 
 .normal {
-  color: var(--text-secondary);
+  color: rgb(255, 242, 168);
 }
 
 .missedChance {

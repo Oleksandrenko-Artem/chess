@@ -511,7 +511,7 @@ const ChessBoard = (props) => {
                       x2={endPt.x}
                       y2={endPt.y}
                       stroke={arrowColor}
-                      strokeWidth="8"
+                      strokeWidth="6"
                       markerEnd="url(#arrowhead)"
                     />
                   );
