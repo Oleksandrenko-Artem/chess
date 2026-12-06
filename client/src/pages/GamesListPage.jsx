@@ -477,34 +477,6 @@ const GamesListPage = ({ start, setStart }) => {
     appState?.boardSize,
     setStart,
   ]);
-  useEffect(() => {
-    if (!socket) return;
-
-    const onRatingUpdated = ({ myRating, opponentRating }) => {
-      if (user?._id) {
-        reduxDispatch(
-          updateUserThunk({
-            id: user._id,
-            values: {
-              rating: myRating,
-            },
-          }),
-        );
-      }
-
-      dispatch({
-        type: actionTypes.UPDATE_OPPONENT_RATING,
-        payload: opponentRating,
-      });
-    };
-
-    socket.on("ratingUpdated", onRatingUpdated);
-
-    return () => {
-      socket.off("ratingUpdated", onRatingUpdated);
-    };
-  }, [socket, user, reduxDispatch, dispatch]);
-
   const setGameState = (mode, rulesVariant = null, playerColors = null) => {
     const state = getInitialStateByMode(mode, 8, rulesVariant);
     dispatch({

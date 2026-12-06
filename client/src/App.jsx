@@ -18,7 +18,7 @@ import {
   initialNewChess960State,
   initialFourPlayerGameState,
 } from "./constants";
-import { findUserAccountThunk } from "./store/usersSlice";
+import { findUserAccountThunk, updateUserThunk } from "./store/usersSlice";
 import actionTypes from "./reducers/actionTypes";
 import Header from "./components/Header/Header";
 import Homepage from "./pages/Homepage";
@@ -261,7 +261,7 @@ function App() {
 
   useEffect(() => {
     const serverUrl =
-      "https://92cf6624f54e7010-87-244-190-9.serveousercontent.com";
+      "https://8f198ac9bccdb444-87-244-190-9.serveousercontent.com";
     const newSocket = io(serverUrl, {
       transports: ["websocket", "polling"],
       autoConnect: true,
@@ -469,6 +469,30 @@ function App() {
   useEffect(() => {
     dispathUser(findUserAccountThunk());
   }, [dispathUser]);
+  useEffect(() => {
+    if (!socket) return;
+
+    const onRatingUpdated = ({ myRating, opponentRating }) => {
+      if (user?._id) {
+        dispathUser(
+          updateUserThunk({
+            id: user._id,
+            values: { rating: myRating },
+          }),
+        );
+      }
+
+      dispatch({
+        type: actionTypes.UPDATE_OPPONENT_RATING,
+        payload: opponentRating,
+      });
+    };
+
+    socket.on("ratingUpdated", onRatingUpdated);
+    return () => {
+      socket.off("ratingUpdated", onRatingUpdated);
+    };
+  }, [socket, user, dispathUser]);
   useEffect(() => {
     if (typeof window === "undefined") return;
 

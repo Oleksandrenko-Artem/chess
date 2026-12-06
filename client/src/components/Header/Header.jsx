@@ -2,13 +2,16 @@ import React, { useEffect, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { useTranslation } from "react-i18next";
 import { Link, NavLink, useNavigate } from "react-router-dom";
-import { logoutUserThunk } from "../../store/usersSlice";
-import { IMAGE_SRC } from "../../constants";
+import { logoutUserThunk, updateUserThunk } from "../../store/usersSlice";
+import { IMAGE_SRC, status } from "../../constants";
+import actionTypes from "../../reducers/actionTypes";
+import { useAppContext } from "../../contexts/Context";
 import styles from "./Header.module.scss";
 
 const Header = (props) => {
   const dispatch = useDispatch();
   const navigate = useNavigate();
+  const { appState, dispatch: dispatchGame, socket } = useAppContext();
   const { onPlaySpecial, onPlayMultiplayer, start, setStart } = props;
   const { user } = useSelector((state) => state.users);
   const initialTheme = localStorage.getItem("theme") || "dark";
@@ -48,11 +51,65 @@ const Header = (props) => {
     const nextLang = langData[currentLang]?.next || "ua";
     i18n.changeLanguage(nextLang);
   };
+  const handleLogoClick = () => {
+    const isActiveGame =
+      appState.status === status.ongoing ||
+      appState.status === status.promotion;
+    const isPlaying = appState.isVsBot || appState.isMultiplayer;
+    const gameMode = localStorage.getItem("chess_mode");
+    const variant = localStorage.getItem("chess_variant");
+
+    if (isActiveGame && isPlaying) {
+      if (user?._id && gameMode !== "editor" && variant !== "custom") {
+        const updateValues = {
+          loses: (user.loses || 0) + 1,
+        };
+        if (appState.isVsBot) {
+          updateValues.botLoses = (user.botLoses || 0) + 1;
+        }
+        if (appState.isMultiplayer) {
+          updateValues.multiLoses = (user.multiLoses || 0) + 1;
+        }
+        dispatch(updateUserThunk({ id: user._id, values: updateValues }));
+      }
+
+      if (appState.isMultiplayer) {
+        const roomId = appState.roomId || localStorage.getItem("roomId");
+        if (socket && roomId) {
+          socket.emit("leaveGame", { roomId });
+        }
+        dispatchGame({
+          type: actionTypes.SET_MULTIPLAYER,
+          payload: {
+            isMultiplayer: false,
+            roomId: null,
+            whiteTime: null,
+            blackTime: null,
+          },
+        });
+        localStorage.removeItem("roomId");
+        localStorage.removeItem("gameMode");
+        localStorage.removeItem("chess_side");
+        localStorage.removeItem("chess_rules_variant");
+        localStorage.removeItem("chess_player_colors");
+      }
+
+      if (appState.isVsBot) {
+        dispatchGame({
+          type: actionTypes.SET_VS_BOT,
+          payload: { isVsBot: false },
+        });
+        localStorage.removeItem("botGameState");
+      }
+    }
+
+    setStart(false);
+  };
   const token = localStorage.getItem("token");
   return (
     <header className={styles.header}>
       <div className={styles["header-logo"]}>
-        <div className={styles.logo} onClick={() => setStart(false)}>
+        <div className={styles.logo} onClick={handleLogoClick}>
           {theme === "light" ? (
             <NavLink to="/">
               <img src={`${IMAGE_SRC.SRC_PIECES}/black_horse.png`} alt="logo" />

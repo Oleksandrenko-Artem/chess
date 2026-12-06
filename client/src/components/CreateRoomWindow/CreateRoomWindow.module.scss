@@ -15,11 +15,11 @@
         gap: $containerGap;
         select, input {
             @extend %panel-style;
-            @include button-style(80%, 35px, $buttonPadding);
+            @include button-style(80%, 35px, 0px);
         }
         button {
             @extend %btn-style;
-            @include button-style(80%, $buttonHeight, $buttonPadding);
+            @include button-style(80%, $buttonHeight, 0px);
         }
         .password-wrapper {
             display: flex;

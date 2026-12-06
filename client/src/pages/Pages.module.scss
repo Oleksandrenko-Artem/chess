@@ -130,6 +130,7 @@
 }
 .single-wrapper {
   @extend %flex-column;
+  margin-bottom: 20px;
   .slider-container {
     @extend %flex-align-center;
     justify-content: center;
@@ -372,12 +373,13 @@
   max-width: $containerWidth;
   height: clamp($minWrapperHeight, $roomHeight, $gameStatusWidth);
   max-height: $containerWidth;
+  margin: 20px;
   justify-content: center;
   p {
     font-size: 1.5em;
   }
   button {
-    @include button-style(150px, 35px, $buttonPadding);
+    @include button-style(150px, 35px, 0px);
     @extend %btn-style;
   }
 }
