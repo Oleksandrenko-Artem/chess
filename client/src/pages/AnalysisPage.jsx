@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useId, useMemo, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { useSelector } from "react-redux";
@@ -65,6 +65,7 @@ const AnalysisPage = () => {
   const navigate = useNavigate();
   const { t } = useTranslation();
   const user = useSelector((store) => store.users.user);
+  const arrowId = useId().replace(/:/g, "");
   const positions = state?.positions;
   const moves = state?.moves;
   const lastMoves = state?.lastMoves;
@@ -100,10 +101,31 @@ const AnalysisPage = () => {
       : null;
   const currentMoveAnalysis =
     selectedPly > 0 ? analysisByPly.get(selectedPly - 1) : null;
+  const currentMoveColor =
+    currentMove && selectedPly > 0
+      ? getMoveColor(
+          currentMove,
+          currentLastMove,
+          positions[selectedPly - 1],
+        )
+      : null;
   const currentMoveLoss = currentMoveAnalysis?.moveLoss;
   const currentAnnotation = getMoveAnnotation(currentMoveAnalysis);
   const recommendedMove =
     currentMoveLoss > 100 ? currentMoveAnalysis?.bestMove : null;
+  const opponentMove =
+    currentMoveLoss > 100 ? currentMoveAnalysis?.opponentMove : null;
+  const isCurrentMoveByPlayer = currentMoveColor === playerColor;
+  const recommendedMoveArrowColor =
+    isCurrentMoveByPlayer ? styles.playerMoveArrow : styles.opponentMoveArrow;
+  const opponentMoveArrowColor =
+    isCurrentMoveByPlayer ? styles.opponentMoveArrow : styles.playerMoveArrow;
+  const recommendedMoveArrowHeadColor = isCurrentMoveByPlayer
+    ? "#39d878"
+    : "#f25555";
+  const opponentMoveArrowHeadColor = isCurrentMoveByPlayer
+    ? "#f25555"
+    : "#39d878";
 
   useEffect(() => {
     if (!hasGame) return undefined;
@@ -229,12 +251,21 @@ const AnalysisPage = () => {
         y: ((displayRank + 0.5) / boardSize) * 100,
       };
     };
-    const arrowStart = recommendedMove
-      ? getArrowPoint(recommendedMove.fromRank, recommendedMove.fromFile)
-      : null;
-    const arrowEnd = recommendedMove
-      ? getArrowPoint(recommendedMove.toRank, recommendedMove.toFile)
-      : null;
+    const getMoveArrowPoints = (move) => {
+      if (!move) return null;
+      return {
+        start: getArrowPoint(move.fromRank, move.fromFile),
+        end: getArrowPoint(move.toRank, move.toFile),
+      };
+    };
+    const recommendedArrow = getMoveArrowPoints(recommendedMove);
+    const opponentArrow = getMoveArrowPoints(opponentMove);
+    const formatArrowMove = (move) =>
+      `${formatSquare(move.fromRank, move.fromFile, boardSize)}-${formatSquare(
+        move.toRank,
+        move.toFile,
+        boardSize,
+      )}`;
 
     return (
       <div
@@ -309,41 +340,74 @@ const AnalysisPage = () => {
             );
           }),
         )}
-        {recommendedMove && !fourPlayer && (
+        {(recommendedMove || opponentMove) && !fourPlayer && (
           <svg
             className={styles.bestMoveArrow}
             viewBox="0 0 100 100"
             role="img"
-            aria-label={`${t("analysis.best_alternative")}: ${formatSquare(
-              recommendedMove.fromRank,
-              recommendedMove.fromFile,
-              boardSize,
-            )}-${formatSquare(
-              recommendedMove.toRank,
-              recommendedMove.toFile,
-              boardSize,
-            )}`}
+            aria-label={[
+              recommendedMove &&
+                `${t("analysis.best_alternative")}: ${formatArrowMove(
+                  recommendedMove,
+                )}`,
+              opponentMove &&
+                `${t("analysis.opponent_response")}: ${formatArrowMove(
+                  opponentMove,
+                )}`,
+            ]
+              .filter(Boolean)
+              .join(". ")}
           >
             <defs>
               <marker
-                id="best-move-arrow-head"
+                id={`${arrowId}-best-move-arrow-head`}
                 markerWidth="4"
                 markerHeight="3"
                 refX="2"
                 refY="1.5"
                 orient="auto"
               >
-                <polygon points="0 0, 4 1.5, 0 3" fill="#39d878" />
+                <polygon
+                  points="0 0, 4 1.5, 0 3"
+                  fill={recommendedMoveArrowHeadColor}
+                />
+              </marker>
+              <marker
+                id={`${arrowId}-opponent-move-arrow-head`}
+                markerWidth="4"
+                markerHeight="3"
+                refX="2"
+                refY="1.5"
+                orient="auto"
+              >
+                <polygon
+                  points="0 0, 4 1.5, 0 3"
+                  fill={opponentMoveArrowHeadColor}
+                />
               </marker>
             </defs>
-            <line
-              x1={arrowStart.x}
-              y1={arrowStart.y}
-              x2={arrowEnd.x}
-              y2={arrowEnd.y}
-              strokeWidth="6"
-              markerEnd="url(#best-move-arrow-head)"
-            />
+            {recommendedArrow && (
+              <line
+                className={recommendedMoveArrowColor}
+                x1={recommendedArrow.start.x}
+                y1={recommendedArrow.start.y}
+                x2={recommendedArrow.end.x}
+                y2={recommendedArrow.end.y}
+                strokeWidth="6"
+                markerEnd={`url(#${arrowId}-best-move-arrow-head)`}
+              />
+            )}
+            {opponentArrow && (
+              <line
+                className={opponentMoveArrowColor}
+                x1={opponentArrow.start.x}
+                y1={opponentArrow.start.y}
+                x2={opponentArrow.end.x}
+                y2={opponentArrow.end.y}
+                strokeWidth="6"
+                markerEnd={`url(#${arrowId}-opponent-move-arrow-head)`}
+              />
+            )}
           </svg>
         )}
       </div>

@@ -194,6 +194,7 @@
     "mistake": "Mistake",
     "blunder": "Blunder",
     "best_alternative": "Best engine move",
+    "opponent_response": "Opponent's best reply",
     "back": "Back to game",
     "no_game": "There is no finished game to analyze here. Open analysis from the finished game screen.",
     "board": "Position on the board",

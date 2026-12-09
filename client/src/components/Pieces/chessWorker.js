@@ -674,11 +674,74 @@ const isSacrificedPiece = (position, move, playerColor, castleDirection) => {
     return canBeCaptured;
 };
 
+const getBestOpponentMove = ({
+    position,
+    prevPosition,
+    playerTurn,
+    castleDirection,
+    gameVariant,
+    depth,
+}) => {
+    const opponentTurn = playerTurn === "white" ? "black" : "white";
+    const legalMoves = arbiter.getBoardValidMoves({
+        position,
+        prevPosition,
+        playerColor: opponentTurn,
+        castleDirection,
+        gameVariant,
+    });
+    const isNextMaximizing = opponentTurn === "black";
+    const searchOptions =
+        depth > 2
+            ? {
+                maxMoves: 4,
+                quiescenceDepth: 2,
+                quiescenceMoves: 4,
+            }
+            : null;
+    let bestMove = null;
+    let bestScore = opponentTurn === "white" ? -Infinity : Infinity;
+
+    for (const move of legalMoves) {
+        const piece = position[move.rank][move.file];
+        const previousPosition = position.map((row) => [...row]);
+        const moveState = makeMoveOnBoard(position, move);
+        const score = minimax(
+            position,
+            depth - 1,
+            isNextMaximizing,
+            -Infinity,
+            Infinity,
+            castleDirection,
+            previousPosition,
+            gameVariant,
+            searchOptions,
+        );
+        unmakeMoveOnBoard(position, move, piece, moveState);
+
+        if (
+            (opponentTurn === "white" && score > bestScore) ||
+            (opponentTurn === "black" && score < bestScore)
+        ) {
+            bestMove = {
+                fromRank: move.rank,
+                fromFile: move.file,
+                toRank: move.targetRank,
+                toFile: move.targetFile,
+            };
+            bestScore = score;
+        }
+    }
+
+    return bestMove;
+};
+
 const getMoveAnalysis = ({
     position,
     prevPosition,
     playerTurn,
     castleDirection,
+    nextCastleDirection,
     gameVariant,
     depth,
     lastMove,
@@ -794,6 +857,17 @@ const getMoveAnalysis = ({
         playerTurn === "white"
             ? evaluatePosition(position, gameVariant)
             : -evaluatePosition(position, gameVariant);
+    const opponentMove =
+        moveLoss > 100 && nextPosition
+            ? getBestOpponentMove({
+                position: nextPosition.map((row) => [...row]),
+                prevPosition: position,
+                playerTurn,
+                castleDirection: nextCastleDirection || castleDirection,
+                gameVariant,
+                depth,
+            })
+            : null;
 
     return {
         moveLoss,
@@ -804,6 +878,7 @@ const getMoveAnalysis = ({
             toRank: orderedScores[0].move.targetRank,
             toFile: orderedScores[0].move.targetFile,
         },
+        opponentMove,
         uniqueBest,
         forcedMove,
         isSacrifice:
@@ -854,6 +929,10 @@ self.onmessage = async (e) => {
                     playerTurn,
                     castleDirection:
                         castleDirections?.[index] || castleDirection,
+                    nextCastleDirection:
+                        castleDirections?.[index + 1] ||
+                        castleDirections?.[index] ||
+                        castleDirection,
                     gameVariant,
                     depth,
                     lastMove,
