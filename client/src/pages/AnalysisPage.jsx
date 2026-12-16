@@ -20,6 +20,17 @@ const ENGINE_VARIANTS = new Set([
   "shatranj_modern",
 ]);
 
+const MOVE_QUALITIES = [
+  "excellent",
+  "good",
+  "right",
+  "normal",
+  "inaccuracy",
+  "mistake",
+  "missedChance",
+  "blunder",
+];
+
 const getMoveColor = (move, lastMove, previousPosition) => {
   if (move?.color) return move.color;
 
@@ -224,6 +235,15 @@ const AnalysisPage = () => {
         };
       })
     : [];
+  const moveQualityCounts = {
+    white: Object.fromEntries(MOVE_QUALITIES.map((quality) => [quality, 0])),
+    black: Object.fromEntries(MOVE_QUALITIES.map((quality) => [quality, 0])),
+  };
+  moveRows.forEach(({ color, annotation }) => {
+    if (moveQualityCounts[color] && annotation) {
+      moveQualityCounts[color][annotation.quality] += 1;
+    }
+  });
   const rankedMoves = moveRows.filter((move) =>
     Number.isFinite(move.moveLoss),
   );
@@ -433,8 +453,16 @@ const AnalysisPage = () => {
         <>
           <section className={styles.summary}>
             {[
-              { move: bestMove, label: "analysis.best_move", style: styles.best },
-              { move: worstMove, label: "analysis.worst_move", style: styles.worst },
+              {
+                move: bestMove,
+                label: "analysis.best_move",
+                style: styles.best,
+              },
+              {
+                move: worstMove,
+                label: "analysis.worst_move",
+                style: styles.worst,
+              },
             ].map(({ move, label, style }) =>
               move ? (
                 <button
@@ -552,8 +580,26 @@ const AnalysisPage = () => {
                   <span>{t("analysis.start_position")}</span>
                 )}
               </div>
+              <section className={styles.moveStats}>
+                <h3>{t("analysis.quality_counts")}</h3>
+                <div className={styles.qualityHeader}>
+                  <span />
+                  <span>{t("captured_pieces.white")}</span>
+                  <span>{t("captured_pieces.black")}</span>
+                </div>
+                {MOVE_QUALITIES.map((quality) => (
+                  <div className={styles.qualityRow} key={quality}>
+                    <span
+                      className={`${styles.qualityLabel} ${styles[quality]}`}
+                    >
+                      {t(`analysis.${quality}`)}
+                    </span>
+                    <span>{moveQualityCounts.white[quality]}</span>
+                    <span>{moveQualityCounts.black[quality]}</span>
+                  </div>
+                ))}
+              </section>
             </section>
-
             <aside className={styles.movePanel}>
               <div className={styles.engineStatus} aria-live="polite">
                 <label className={styles.depthControl}>
@@ -608,9 +654,7 @@ const AnalysisPage = () => {
                       </span>
                     )}
                     <span className={styles.moveLoss}>
-                      {row.hasAnalysis
-                        ? formatMoveLoss(row.moveLoss)
-                        : ""}
+                      {row.hasAnalysis ? formatMoveLoss(row.moveLoss) : ""}
                     </span>
                   </button>
                 ))}

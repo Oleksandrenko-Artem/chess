@@ -181,6 +181,7 @@
     "title": "Game analysis",
     "description": "Replay the game, inspect every move, and review the bot's evaluation.",
     "method": "The built-in bot uses a minimax search at the selected depth. Scores are in pawn units; deeper analysis takes longer and is not Stockfish-level analysis.",
+    "quality_counts": "Move quality counts",
     "best_move": "Best move",
     "worst_move": "Worst move",
     "your_moves": "Your moves",
