@@ -1,9 +1,17 @@
-import React, { useEffect, useId, useMemo, useState } from "react";
+import React, {
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { useSelector } from "react-redux";
 import { getPieceStyle } from "../helpers/getPieceImage";
 import { getLastMove } from "../helpers/getLastMove";
+import { getCastlingRookMove } from "../helpers/getCastlingRookMove";
 import {
   getFourPlayerRealSquare,
   isFourPlayerGame,
@@ -52,12 +60,12 @@ const getMoveAnnotation = (moveAnalysis) => {
   if (!Number.isFinite(moveLoss)) {
     return { symbol: "=", quality: "normal" };
   }
+  if (isSacrifice) return { symbol: "!!", quality: "excellent" };
   if (forcedMove) return { symbol: "=", quality: "normal" };
   if (missedChance) return { symbol: "×", quality: "missedChance" };
   if (moveLoss > 300) return { symbol: "??", quality: "blunder" };
   if (moveLoss > 200) return { symbol: "?", quality: "mistake" };
   if (moveLoss > 100) return { symbol: "?!", quality: "inaccuracy" };
-  if (uniqueBest && isSacrifice) return { symbol: "!!", quality: "excellent" };
   if (uniqueBest) return { symbol: "!", quality: "good" };
   if (moveLoss <= 200 && evaluationChange > 0) {
     return { symbol: "+", quality: "right" };
@@ -71,12 +79,37 @@ const formatMoveLoss = (moveLoss) =>
 const formatSquare = (rank, file, boardSize) =>
   `${String.fromCharCode(97 + file)}${boardSize - rank}`;
 
+export const selectBestMove = (moves) =>
+  moves.reduce((best, move) => {
+    if (!best) return move;
+    if (move.isBrilliant !== best.isBrilliant) {
+      return move.isBrilliant ? move : best;
+    }
+    if (move.isBrilliant) {
+      const moveAdvantage = Number.isFinite(move.playerAdvantage)
+        ? move.playerAdvantage
+        : -Infinity;
+      const bestAdvantage = Number.isFinite(best.playerAdvantage)
+        ? best.playerAdvantage
+        : -Infinity;
+      if (moveAdvantage !== bestAdvantage) {
+        return moveAdvantage > bestAdvantage ? move : best;
+      }
+      if (move.sacrificeValue !== best.sacrificeValue) {
+        return move.sacrificeValue > best.sacrificeValue ? move : best;
+      }
+    }
+    return move.moveLoss < best.moveLoss ? move : best;
+  }, null);
+
 const AnalysisPage = () => {
   const { state } = useLocation();
   const navigate = useNavigate();
   const { t } = useTranslation();
   const user = useSelector((store) => store.users.user);
   const arrowId = useId().replace(/:/g, "");
+  const boardRef = useRef(null);
+  const castlingRookAnimationRef = useRef(null);
   const positions = state?.positions;
   const moves = state?.moves;
   const lastMoves = state?.lastMoves;
@@ -84,7 +117,10 @@ const AnalysisPage = () => {
   const playerColor = state?.playerColor || "white";
   const gameVariant = state?.gameVariant || "chess";
   const [selectedPly, setSelectedPly] = useState(0);
+  const previousSelectedPlyRef = useRef(selectedPly);
+  const castlingAnimationTimerRef = useRef(null);
   const [analysis, setAnalysis] = useState([]);
+  const [castlingRookAnimation, setCastlingRookAnimation] = useState(null);
   const [engineDepth, setEngineDepth] = useState(2);
   const [engineStatus, setEngineStatus] = useState("waiting");
   const [progress, setProgress] = useState({ completed: 0, total: 0 });
@@ -110,6 +146,163 @@ const AnalysisPage = () => {
           currentMove?.color,
         )
       : null;
+
+  useEffect(
+    () => () => {
+      window.clearTimeout(castlingAnimationTimerRef.current);
+    },
+    [],
+  );
+
+  useLayoutEffect(() => {
+    if (!castlingRookAnimation) return undefined;
+
+    const animation = castlingRookAnimationRef.current?.animate(
+      [
+        {
+          transform: `translate(${castlingRookAnimation.fromX}px, ${castlingRookAnimation.fromY}px)`,
+        },
+        { transform: "translate(0, 0)" },
+      ],
+      { duration: 220, easing: "ease-out" },
+    );
+
+    return () => animation?.cancel();
+  }, [castlingRookAnimation?.key]);
+
+  useLayoutEffect(() => {
+    const previousSelectedPly = previousSelectedPlyRef.current;
+    previousSelectedPlyRef.current = selectedPly;
+    const plyDelta = selectedPly - previousSelectedPly;
+
+    window.clearTimeout(castlingAnimationTimerRef.current);
+    setCastlingRookAnimation(null);
+
+    if (
+      Math.abs(plyDelta) !== 1 ||
+      window.matchMedia?.("(prefers-reduced-motion: reduce)").matches
+    ) return;
+
+    const movePly = Math.max(selectedPly, previousSelectedPly);
+    const move =
+      lastMoves?.[movePly] ||
+      getLastMove(
+        positions[movePly - 1],
+        positions[movePly],
+        moves?.[movePly - 1]?.color,
+      );
+    if (!move) return;
+    const isForward = plyDelta > 0;
+    const fromRank = isForward ? move.fromRank : move.toRank;
+    const fromFile = isForward ? move.fromFile : move.toFile;
+    const toRank = isForward ? move.toRank : move.fromRank;
+    const toFile = isForward ? move.toFile : move.fromFile;
+
+    const boardElement = boardRef.current;
+    const previousPosition = positions[movePly - 1];
+    const nextPosition = positions[movePly];
+    const kingMove = {
+      fromRank,
+      fromFile,
+      toRank,
+      toFile,
+    };
+    const rookMove = getCastlingRookMove(
+      previousPosition,
+      nextPosition,
+      move,
+    );
+    const sourceSquare = boardElement?.querySelector(
+      `[data-square="${fromRank},${fromFile}"]`,
+    );
+    const targetSquare = boardElement?.querySelector(
+      `[data-square="${toRank},${toFile}"]`,
+    );
+    const movingKing = targetSquare?.querySelector("img");
+    const kingAnimation =
+      sourceSquare && targetSquare && movingKing
+        ? movingKing.animate(
+            [
+              {
+                transform: `translate(${
+                  sourceSquare.getBoundingClientRect().left -
+                  targetSquare.getBoundingClientRect().left
+                }px, ${
+                  sourceSquare.getBoundingClientRect().top -
+                  targetSquare.getBoundingClientRect().top
+                }px)`,
+              },
+              { transform: "translate(0, 0)" },
+            ],
+            { duration: 220, easing: "ease-out" },
+          )
+        : null;
+
+    if (rookMove) {
+      const animationMove = isForward
+        ? rookMove
+        : {
+            fromRank: rookMove.toRank,
+            fromFile: rookMove.toFile,
+            toRank: rookMove.fromRank,
+            toFile: rookMove.fromFile,
+          };
+      const rookSourceSquare = boardElement?.querySelector(
+        `[data-square="${animationMove.fromRank},${animationMove.fromFile}"]`,
+      );
+      const rookTargetSquare = boardElement?.querySelector(
+        `[data-square="${animationMove.toRank},${animationMove.toFile}"]`,
+      );
+      const rookSquare = isForward ? rookTargetSquare : rookSourceSquare;
+      const rookElement = rookSquare?.querySelector("img");
+
+      if (rookSourceSquare && rookTargetSquare && rookElement) {
+        const boardRect = boardElement.getBoundingClientRect();
+        const sourceRect = rookSourceSquare.getBoundingClientRect();
+        const targetRect = rookTargetSquare.getBoundingClientRect();
+        const pieceRect = rookElement.getBoundingClientRect();
+
+        const animationKey = `${selectedPly}-${animationMove.fromRank}-${animationMove.fromFile}`;
+        setCastlingRookAnimation({
+          key: animationKey,
+          src: rookElement.src,
+          alt: rookElement.alt,
+          hiddenSquare: `${isForward
+            ? animationMove.toRank
+            : animationMove.fromRank},${
+            isForward ? animationMove.toFile : animationMove.fromFile
+          }`,
+          left:
+            targetRect.left -
+            boardRect.left -
+            boardElement.clientLeft +
+            (targetRect.width - pieceRect.width) / 2,
+          top:
+            targetRect.top -
+            boardRect.top -
+            boardElement.clientTop +
+            (targetRect.height - pieceRect.height) / 2,
+          width: pieceRect.width,
+          height: pieceRect.height,
+          fromX: sourceRect.left - targetRect.left,
+          fromY: sourceRect.top - targetRect.top,
+        });
+        castlingAnimationTimerRef.current = window.setTimeout(
+          () => setCastlingRookAnimation(null),
+          260,
+        );
+      }
+    }
+
+    return () => {
+      kingAnimation?.cancel();
+    };
+  }, [
+    selectedPly,
+    lastMoves,
+    positions,
+    moves,
+  ]);
   const currentMoveAnalysis =
     selectedPly > 0 ? analysisByPly.get(selectedPly - 1) : null;
   const currentMoveColor =
@@ -122,10 +315,12 @@ const AnalysisPage = () => {
       : null;
   const currentMoveLoss = currentMoveAnalysis?.moveLoss;
   const currentAnnotation = getMoveAnnotation(currentMoveAnalysis);
+  const shouldShowAlternativeArrows =
+    currentMoveLoss > 100 && !currentMoveAnalysis?.isSacrifice;
   const recommendedMove =
-    currentMoveLoss > 100 ? currentMoveAnalysis?.bestMove : null;
+    shouldShowAlternativeArrows ? currentMoveAnalysis?.bestMove : null;
   const opponentMove =
-    currentMoveLoss > 100 ? currentMoveAnalysis?.opponentMove : null;
+    shouldShowAlternativeArrows ? currentMoveAnalysis?.opponentMove : null;
   const isCurrentMoveByPlayer = currentMoveColor === playerColor;
   const recommendedMoveArrowColor =
     isCurrentMoveByPlayer ? styles.playerMoveArrow : styles.opponentMoveArrow;
@@ -231,6 +426,9 @@ const AnalysisPage = () => {
             typeof move === "string" ? move : move?.text || "—",
           hasAnalysis: Boolean(moveAnalysis),
           moveLoss,
+          isBrilliant: Boolean(moveAnalysis?.isSacrifice),
+          playerAdvantage: moveAnalysis?.playerAdvantage,
+          sacrificeValue: moveAnalysis?.sacrificeValue || 0,
           annotation: getMoveAnnotation(moveAnalysis),
         };
       })
@@ -248,10 +446,7 @@ const AnalysisPage = () => {
     Number.isFinite(move.moveLoss),
   );
   const playerMoves = rankedMoves.filter((move) => move.color === playerColor);
-  const bestMove = playerMoves.reduce(
-    (best, move) => (!best || move.moveLoss < best.moveLoss ? move : best),
-    null,
-  );
+  const bestMove = selectBestMove(playerMoves);
   const worstMove = playerMoves.reduce(
     (worst, move) => (!worst || move.moveLoss > worst.moveLoss ? move : worst),
     null,
@@ -289,6 +484,7 @@ const AnalysisPage = () => {
 
     return (
       <div
+        ref={boardRef}
         className={styles.board}
         style={{ "--analysis-board-size": boardSize }}
         aria-label={t("analysis.board")}
@@ -313,9 +509,12 @@ const AnalysisPage = () => {
               currentLastMove?.toRank === rank &&
               currentLastMove?.toFile === file;
             const pieceColor = piece?.split("_")[0];
+            const hidePiece =
+              castlingRookAnimation?.hiddenSquare === `${rank},${file}`;
 
             return (
               <div
+                data-square={`${rank},${file}`}
                 className={`${styles.square} ${
                   (rank + file) % 2 === 0
                     ? styles.lightSquare
@@ -343,6 +542,7 @@ const AnalysisPage = () => {
                     src={getPieceStyle(piece, pieceColor === playerColor, user)}
                     alt={piece.replace("_", " ")}
                     draggable="false"
+                    style={hidePiece ? { visibility: "hidden" } : undefined}
                   />
                 )}
                 {isCurrentTo && currentAnnotation && (
@@ -359,6 +559,23 @@ const AnalysisPage = () => {
               </div>
             );
           }),
+        )}
+        {castlingRookAnimation && (
+          <img
+            key={castlingRookAnimation.key}
+            ref={castlingRookAnimationRef}
+            className={styles.castlingRookAnimation}
+            src={castlingRookAnimation.src}
+            alt={castlingRookAnimation.alt}
+            aria-hidden="true"
+            draggable="false"
+            style={{
+              left: castlingRookAnimation.left,
+              top: castlingRookAnimation.top,
+              width: castlingRookAnimation.width,
+              height: castlingRookAnimation.height,
+            }}
+          />
         )}
         {(recommendedMove || opponentMove) && !fourPlayer && (
           <svg

@@ -102,6 +102,18 @@
   flex-direction: column;
 }
 
+@keyframes analysisGradientFlow {
+  0% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 95% 50%;
+  }
+  100% {
+    background-position: 0% 50%;
+  }
+}
+
 .board {
   position: relative;
   display: grid;
@@ -149,23 +161,42 @@
   justify-content: center;
   min-width: 0;
   aspect-ratio: 1;
+  box-sizing: border-box;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.22);
 }
 
 .lightSquare {
   background: var(--light-square-color, #f0d8b7);
+  background-size: 400% 400%;
+  animation: analysisGradientFlow 8s ease infinite;
 }
 
 .darkSquare {
   background: var(--dark-square-color, #7e5539);
+  background-size: 400% 400%;
+  animation: analysisGradientFlow 8s ease infinite;
 }
 
 .lastMoveSquare {
-  box-shadow: inset 0 0 0 999px rgba(155, 221, 116, 0.3);
+  box-shadow:
+    inset 0 0 0 999px rgba(155, 221, 116, 0.3),
+    inset 0 0 0 1px rgba(0, 0, 0, 0.22);
 }
 
 .piece {
+  position: relative;
+  z-index: 1;
   width: 82%;
   height: 82%;
+  object-fit: contain;
+  pointer-events: none;
+}
+
+.castlingRookAnimation {
+  position: absolute;
+  z-index: 10;
+  max-width: none;
+  max-height: none;
   object-fit: contain;
   pointer-events: none;
 }
@@ -200,6 +231,13 @@
 .darkSquare .rankCoordinate,
 .darkSquare .fileCoordinate {
   color: rgba(255, 255, 255, 0.78);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lightSquare,
+  .darkSquare {
+    animation: none;
+  }
 }
 
 .annotationBadge,

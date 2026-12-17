@@ -1,12 +1,10 @@
-import React, { useEffect, useState } from "react";
+import React from "react";
 import { useAppContext } from "../../contexts/Context";
 import { status } from "../../constants";
 import styles from "./Pieces.module.scss";
 import arbiter from "../../arbiter/arbiter";
 import { generateValidMoves } from "../../reducers/actions/move";
 import { isFourPlayerGame } from "../../helpers/fourPlayer";
-
-const MOVE_DELAY_MS = 240;
 
 const Piece = ({ rank, file, piece, imageSrc, className = "" }) => {
   const baseClass = piece !== "brick" ? styles.piece : styles["piece-any"];
@@ -17,45 +15,16 @@ const Piece = ({ rank, file, piece, imageSrc, className = "" }) => {
         ? styles["piece-brick"]
         : "";
   const { appState, dispatch } = useAppContext();
-  const [isAnimating, setIsAnimating] = useState(false);
-  const [showPiece, setShowPiece] = useState(true);
   const isMoveTarget =
     appState.lastMove &&
     appState.lastMove.toRank === rank &&
     appState.lastMove.toFile === file;
-  const isMoveSource =
-    appState.lastMove &&
-    appState.lastMove.fromRank === rank &&
-    appState.lastMove.fromFile === file;
-
-  useEffect(() => {
-    if (isMoveTarget) {
-      setShowPiece(false);
-      const timer = setTimeout(() => {
-        setShowPiece(true);
-      }, MOVE_DELAY_MS);
-      return () => clearTimeout(timer);
-    }
-    if (isMoveSource) {
-      setShowPiece(false);
-      const timer = setTimeout(() => {
-        setShowPiece(true);
-      }, MOVE_DELAY_MS);
-      return () => clearTimeout(timer);
-    }
-
-    setShowPiece(true);
-  }, [isMoveTarget, isMoveSource, appState.lastMove]);
-
-  if (!showPiece) {
-    return null;
-  }
 
   const classNames = [
     baseClass,
     pieceClass,
     className,
-    isMoveTarget && showPiece ? styles["piece-move"] : "",
+    isMoveTarget ? styles["piece-move"] : "",
   ]
     .filter(Boolean)
     .join(" ");
@@ -146,6 +115,7 @@ const Piece = ({ rank, file, piece, imageSrc, className = "" }) => {
   };
   return (
     <div
+      data-piece-animation=""
       className={classNames}
       style={style}
       draggable={piece !== "brick"}

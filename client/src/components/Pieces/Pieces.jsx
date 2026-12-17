@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect } from "react";
+import React, { useState, useRef, useEffect, useLayoutEffect } from "react";
 import { useSelector, useDispatch } from "react-redux";
 import actionTypes from "../../reducers/actionTypes";
 import { openPromotion } from "../../reducers/actions/promotion";
@@ -20,6 +20,7 @@ import boardStyles from "./../ChessBoard/ChessBoard.module.scss";
 import pieceStyles from "./Pieces.module.scss";
 import { useTranslation } from "react-i18next";
 import { getPieceStyle } from "../../helpers/getPieceImage";
+import { getCastlingRookMove } from "../../helpers/getCastlingRookMove";
 import {
   FOUR_PLAYER_COLORS,
   getConfiguredPlayerColors,
@@ -58,8 +59,8 @@ const Pieces = ({
   const fourPlayerBotTimerRef = useRef(null);
   const [imagesLoaded, setImagesLoaded] = useState(false);
   const [positionHistory, setPositionHistory] = useState([]);
-  const [movingPiece, setMovingPiece] = useState(null);
   const prevPositionRef = useRef(null);
+  const previousAnimatedPositionLengthRef = useRef(appState.position?.length || 0);
   const lastResultStatusRef = useRef(null);
 
   useEffect(() => {
@@ -173,41 +174,62 @@ const Pieces = ({
       setPositionHistory([initialHash]);
     }
   }, [appState.position, appState.playerTurn, appState.castleDirection]);
-  useEffect(() => {
+  useLayoutEffect(() => {
+    const position = appState.position;
+    const previousLength = previousAnimatedPositionLengthRef.current;
+    previousAnimatedPositionLengthRef.current = position?.length || 0;
     if (
       !appState.lastMove ||
-      !appState.position ||
-      appState.position.length < 2
+      !position ||
+      position.length !== previousLength + 1 ||
+      window.matchMedia?.("(prefers-reduced-motion: reduce)").matches
     ) {
-      setMovingPiece(null);
-      return;
+      return undefined;
     }
 
-    const prevBoard = appState.position[appState.position.length - 2];
-    const pieceAtStart =
-      prevBoard?.[appState.lastMove.fromRank]?.[appState.lastMove.fromFile];
+    const board = ref.current;
+    if (!board) return undefined;
 
-    if (!pieceAtStart) {
-      setMovingPiece(null);
-      return;
-    }
+    const previousPosition = position[position.length - 2];
+    const nextPosition = position[position.length - 1];
+    const animations = [];
+    const animatePiece = (move) => {
+      const sourceSquare = board.querySelector(
+        `[data-square="${move.fromRank},${move.fromFile}"]`,
+      );
+      const targetSquare = board.querySelector(
+        `[data-square="${move.toRank},${move.toFile}"]`,
+      );
+      const pieceElement = targetSquare?.querySelector("[data-piece-animation]");
+      if (!sourceSquare || !targetSquare || !pieceElement) return;
 
-    const pieceImage = getPieceStyle(
-      pieceAtStart,
-      pieceAtStart.startsWith(localStorage.getItem("chess_side")),
-      user,
+      const sourceRect = sourceSquare.getBoundingClientRect();
+      const targetRect = targetSquare.getBoundingClientRect();
+      const translateX = sourceRect.left - targetRect.left;
+      const translateY = sourceRect.top - targetRect.top;
+      if (!translateX && !translateY) return;
+
+      animations.push(
+        pieceElement.animate(
+          [
+            { transform: `translate(${translateX}px, ${translateY}px)` },
+            { transform: "translate(0, 0)" },
+          ],
+          { duration: 220, easing: "ease-out" },
+        ),
+      );
+    };
+
+    animatePiece(appState.lastMove);
+
+    const rookMove = getCastlingRookMove(
+      previousPosition,
+      nextPosition,
+      appState.lastMove,
     );
-    setMovingPiece({
-      piece: pieceAtStart,
-      imageSrc: pieceImage,
-      fromRank: appState.lastMove.fromRank,
-      fromFile: appState.lastMove.fromFile,
-      toRank: appState.lastMove.toRank,
-      toFile: appState.lastMove.toFile,
-    });
+    if (rookMove) animatePiece(rookMove);
 
-    const timer = setTimeout(() => setMovingPiece(null), 260);
-    return () => clearTimeout(timer);
+    return () => animations.forEach((animation) => animation.cancel());
   }, [appState.lastMove, appState.position]);
 
   useEffect(() => {
@@ -1164,70 +1186,6 @@ const Pieces = ({
       }
     }
   };
-  const movingPieceStyle =
-    movingPiece && ref.current
-      ? (() => {
-          const cellSize =
-            ref.current.getBoundingClientRect().width / appState.boardSize;
-
-          const isPawnOrSoldier =
-            movingPiece.piece.endsWith("soldier") ||
-            movingPiece.piece.endsWith("pawn");
-          const sizeMultiplier = isPawnOrSoldier ? 0.55 : 0.75;
-
-          const pieceWidth = cellSize * sizeMultiplier;
-          const pieceHeight = cellSize * sizeMultiplier;
-
-          const offsetX = (cellSize - pieceWidth) / 2;
-          const offsetY = isPawnOrSoldier
-            ? cellSize * 0.3
-            : (cellSize - pieceHeight) / 2;
-
-          const [displayFromRank, displayFromFile] = isFourPlayer
-            ? getFourPlayerDisplaySquare(
-                movingPiece.fromRank,
-                movingPiece.fromFile,
-                boardOrientation,
-                appState.boardSize,
-              )
-            : flipped
-              ? [
-                  appState.boardSize - 1 - movingPiece.fromRank,
-                  appState.boardSize - 1 - movingPiece.fromFile,
-                ]
-              : [movingPiece.fromRank, movingPiece.fromFile];
-          const [displayToRank, displayToFile] = isFourPlayer
-            ? getFourPlayerDisplaySquare(
-                movingPiece.toRank,
-                movingPiece.toFile,
-                boardOrientation,
-                appState.boardSize,
-              )
-            : flipped
-              ? [
-                  appState.boardSize - 1 - movingPiece.toRank,
-                  appState.boardSize - 1 - movingPiece.toFile,
-                ]
-              : [movingPiece.toRank, movingPiece.toFile];
-
-          const left = displayFromFile * cellSize + offsetX;
-          const top = displayFromRank * cellSize + offsetY;
-
-          const translateX = (displayToFile - displayFromFile) * cellSize;
-          const translateY = (displayToRank - displayFromRank) * cellSize;
-
-          return {
-            width: `${pieceWidth}px`,
-            height: `${pieceHeight}px`,
-            left: `${left}px`,
-            top: `${top}px`,
-            "--move-x": `${translateX}px`,
-            "--move-y": `${translateY}px`,
-            backgroundImage: `url(${movingPiece.imageSrc})`,
-          };
-        })()
-      : null;
-
   const winnerColor = appState.status.endsWith(" wins")
     ? appState.status.replace(" wins", "").toLowerCase()
     : null;
@@ -1247,13 +1205,6 @@ const Pieces = ({
       onDrop={onDrop}
       onDragOver={onDragOver}
     >
-      {movingPiece && (
-        <div
-          className={pieceStyles["piece-travel"]}
-          style={movingPieceStyle}
-          aria-hidden="true"
-        />
-      )}
       {[...Array(appState.boardSize)].map((_, dispRank) => {
         return (
           <React.Fragment key={dispRank}>
@@ -1368,6 +1319,7 @@ const Pieces = ({
               return (
                 <div
                   key={realRank + "-" + realFile}
+                  data-square={`${realRank},${realFile}`}
                   className={tileClass}
                   onClick={() => handleSquareClick(realRank, realFile)}
                 >

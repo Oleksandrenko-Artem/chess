@@ -644,7 +644,63 @@ const getPlayerColor = (move, previousPosition, lastMove) => {
     return color === "white" || color === "black" ? color : null;
 };
 
-const isSacrificedPiece = (position, move, playerColor, castleDirection) => {
+const getMaterialBalance = (position, playerColor) => {
+    let balance = 0;
+
+    for (const row of position || []) {
+        for (const piece of row) {
+            if (!piece) continue;
+
+            const pieceColor = piece.split("_")[0];
+            const pieceType = piece.replace(/^(white|black)_/, "");
+            if (pieceType === "king" || pieceType === "imperator") continue;
+
+            const value = PIECE_VALUES[pieceType] || 0;
+            balance += pieceColor === playerColor ? value : -value;
+        }
+    }
+
+    return balance;
+};
+
+const hasKingAndQueenFork = (position, playerColor, move = null) => {
+    const opponentColor = playerColor === "white" ? "black" : "white";
+
+    const squaresToCheck = move
+        ? [[move.targetRank, move.targetFile]]
+        : position.flatMap((row, rank) =>
+            row.map((piece, file) =>
+                piece?.startsWith(playerColor) ? [rank, file] : null,
+            ).filter(Boolean),
+        );
+
+    for (const [rank, file] of squaresToCheck) {
+        const piece = position[rank]?.[file];
+        if (!piece?.startsWith(playerColor)) continue;
+
+        const attackedTargets = arbiter
+            .getAttackSquares({ position, piece, rank, file })
+            .filter(([targetRank, targetFile]) =>
+                position[targetRank]?.[targetFile]?.startsWith(opponentColor),
+            )
+            .map(([targetRank, targetFile]) =>
+                position[targetRank][targetFile].replace(/^(white|black)_/, ""),
+            );
+
+        const attacksKing = attackedTargets.some((type) =>
+            type === "king" || type === "imperator",
+        );
+        const attacksQueen = attackedTargets.some((type) =>
+            PIECE_VALUES[type] >= 800,
+        );
+
+        if (attacksKing && attacksQueen) return true;
+    }
+
+    return false;
+};
+
+const isSacrificedPiece = (position, move, playerColor, castleDirection, gameVariant = "chess") => {
     const piece = position[move.rank]?.[move.file];
     const pieceType = piece?.replace(/^(white|black)_/, "");
     if (!pieceType || pieceType === "pawn" || pieceType === "soldier") {
@@ -652,15 +708,23 @@ const isSacrificedPiece = (position, move, playerColor, castleDirection) => {
     }
 
     const pieceValue = PIECE_VALUES[pieceType] || 0;
-    if (pieceValue < 300) return false;
+    if (pieceValue < 100) return false;
 
     const moveState = makeMoveOnBoard(position, move);
+    const capturedPieceType = moveState.captured
+        ?.replace(/^(white|black)_/, "");
+    const capturedValue = PIECE_VALUES[capturedPieceType] || 0;
+    if (pieceValue - capturedValue < 100) {
+        unmakeMoveOnBoard(position, move, piece, moveState);
+        return false;
+    }
     const opponentColor = playerColor === "white" ? "black" : "white";
     const opponentMoves = arbiter.getBoardValidMoves({
         position,
         playerColor: opponentColor,
         castleDirection,
         prevPosition: position,
+        gameVariant,
     });
     const canBeCaptured = opponentMoves.some(
         (opponentMove) =>
@@ -671,7 +735,50 @@ const isSacrificedPiece = (position, move, playerColor, castleDirection) => {
     );
     unmakeMoveOnBoard(position, move, piece, moveState);
 
-    return canBeCaptured;
+    return canBeCaptured && pieceValue > capturedValue;
+};
+
+const getSacrificeContext = ({
+    position,
+    nextPosition,
+    move,
+    playerTurn,
+    castleDirection,
+    gameVariant,
+    previousAdvantage,
+    playerAdvantage,
+}) => {
+    if (!move || !nextPosition) return null;
+
+    const opponentColor = playerTurn === "white" ? "black" : "white";
+    const isCheck =
+        arbiter.isKingInCheck({
+            position: nextPosition,
+            playerColor: opponentColor,
+            gameVariant,
+        });
+    const opponentMoves = arbiter.getBoardValidMoves({
+        position: nextPosition,
+        prevPosition: position,
+        playerColor: opponentColor,
+        castleDirection,
+        gameVariant,
+    });
+    const isStalemate = !isCheck && opponentMoves.length === 0;
+    const fork = hasKingAndQueenFork(
+        nextPosition,
+        playerTurn,
+        move,
+    );
+    const evaluationImproved =
+        playerAdvantage - previousAdvantage >= 100;
+
+    return {
+        isCheck,
+        isStalemate,
+        fork,
+        evaluationImproved,
+    };
 };
 
 const getBestOpponentMove = ({
@@ -857,6 +964,49 @@ const getMoveAnalysis = ({
         playerTurn === "white"
             ? evaluatePosition(position, gameVariant)
             : -evaluatePosition(position, gameVariant);
+    const sacrificedPiece = isSacrificedPiece(
+        position,
+        playedResult.move,
+        playerTurn,
+        castleDirection,
+        gameVariant,
+    );
+    const materialBefore = getMaterialBalance(position, playerTurn);
+    const materialAfter = nextPosition
+        ? getMaterialBalance(nextPosition, playerTurn)
+        : materialBefore;
+    const evaluationImproved =
+        playerAdvantage - previousAdvantage >= 100;
+    const movedPiece =
+        position[playedResult.move.rank]?.[playedResult.move.file]
+            ?.replace(/^(white|black)_/, "") || "";
+    const movedPieceValue = PIECE_VALUES[movedPiece] || 0;
+    const materialLoss = materialBefore - materialAfter;
+    const sacrificeContext = getSacrificeContext({
+        position,
+        nextPosition,
+        move: playedResult.move,
+        playerTurn,
+        castleDirection,
+        gameVariant,
+        previousAdvantage,
+        playerAdvantage,
+    });
+    const isTacticalCompensation =
+        Boolean(sacrificeContext) &&
+        (sacrificeContext.isCheck ||
+            sacrificeContext.fork ||
+            sacrificeContext.isStalemate ||
+            sacrificeContext.evaluationImproved);
+    const universalSacrifice =
+        sacrificedPiece ||
+        (movedPieceValue >= 300 &&
+            materialLoss >= 100 &&
+            isTacticalCompensation);
+    const isSacrifice =
+        universalSacrifice &&
+        isTacticalCompensation &&
+        moveLoss <= 300;
     const opponentMove =
         moveLoss > 100 && nextPosition
             ? getBestOpponentMove({
@@ -881,10 +1031,9 @@ const getMoveAnalysis = ({
         opponentMove,
         uniqueBest,
         forcedMove,
-        isSacrifice:
-            uniqueBest &&
-            playerAdvantage >= 500 &&
-            isSacrificedPiece(position, playedResult.move, playerTurn, castleDirection),
+        isSacrifice,
+        playerAdvantage,
+        sacrificeValue: isSacrifice ? movedPieceValue : 0,
         missedChance:
             moveLoss >= 300 &&
             bestPlayerScore >= 500 &&
@@ -1030,4 +1179,11 @@ self.onmessage = async (e) => {
     self.postMessage({ chosenMove });
 };
 
-export { evaluatePosition, quiescence };
+export {
+    evaluatePosition,
+    quiescence,
+    isSacrificedPiece,
+    getMaterialBalance,
+    hasKingAndQueenFork,
+    getSacrificeContext,
+};
