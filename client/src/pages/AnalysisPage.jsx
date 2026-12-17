@@ -1,6 +1,5 @@
 import React, {
   useEffect,
-  useId,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -12,6 +11,7 @@ import { useSelector } from "react-redux";
 import { getPieceStyle } from "../helpers/getPieceImage";
 import { getLastMove } from "../helpers/getLastMove";
 import { getCastlingRookMove } from "../helpers/getCastlingRookMove";
+import { getArrowGeometry } from "../helpers/getArrowGeometry";
 import {
   getFourPlayerRealSquare,
   isFourPlayerGame,
@@ -107,7 +107,6 @@ const AnalysisPage = () => {
   const navigate = useNavigate();
   const { t } = useTranslation();
   const user = useSelector((store) => store.users.user);
-  const arrowId = useId().replace(/:/g, "");
   const boardRef = useRef(null);
   const castlingRookAnimationRef = useRef(null);
   const positions = state?.positions;
@@ -468,10 +467,11 @@ const AnalysisPage = () => {
     };
     const getMoveArrowPoints = (move) => {
       if (!move) return null;
-      return {
-        start: getArrowPoint(move.fromRank, move.fromFile),
-        end: getArrowPoint(move.toRank, move.toFile),
-      };
+      return getArrowGeometry(
+        getArrowPoint(move.fromRank, move.fromFile),
+        getArrowPoint(move.toRank, move.toFile),
+        boardSize,
+      );
     };
     const recommendedArrow = getMoveArrowPoints(recommendedMove);
     const opponentArrow = getMoveArrowPoints(opponentMove);
@@ -595,55 +595,39 @@ const AnalysisPage = () => {
               .filter(Boolean)
               .join(". ")}
           >
-            <defs>
-              <marker
-                id={`${arrowId}-best-move-arrow-head`}
-                markerWidth="4"
-                markerHeight="3"
-                refX="2"
-                refY="1.5"
-                orient="auto"
-              >
+            {recommendedArrow && (
+              <>
+                <line
+                  className={recommendedMoveArrowColor}
+                  x1={recommendedArrow.start.x}
+                  y1={recommendedArrow.start.y}
+                  x2={recommendedArrow.shaftEnd.x}
+                  y2={recommendedArrow.shaftEnd.y}
+                  strokeWidth={recommendedArrow.strokeWidth}
+                  strokeLinecap="round"
+                />
                 <polygon
-                  points="0 0, 4 1.5, 0 3"
+                  points={`${recommendedArrow.headStart.x},${recommendedArrow.headStart.y} ${recommendedArrow.tip.x},${recommendedArrow.tip.y} ${recommendedArrow.headEnd.x},${recommendedArrow.headEnd.y}`}
                   fill={recommendedMoveArrowHeadColor}
                 />
-              </marker>
-              <marker
-                id={`${arrowId}-opponent-move-arrow-head`}
-                markerWidth="4"
-                markerHeight="3"
-                refX="2"
-                refY="1.5"
-                orient="auto"
-              >
-                <polygon
-                  points="0 0, 4 1.5, 0 3"
-                  fill={opponentMoveArrowHeadColor}
-                />
-              </marker>
-            </defs>
-            {recommendedArrow && (
-              <line
-                className={recommendedMoveArrowColor}
-                x1={recommendedArrow.start.x}
-                y1={recommendedArrow.start.y}
-                x2={recommendedArrow.end.x}
-                y2={recommendedArrow.end.y}
-                strokeWidth="6"
-                markerEnd={`url(#${arrowId}-best-move-arrow-head)`}
-              />
+              </>
             )}
             {opponentArrow && (
-              <line
-                className={opponentMoveArrowColor}
-                x1={opponentArrow.start.x}
-                y1={opponentArrow.start.y}
-                x2={opponentArrow.end.x}
-                y2={opponentArrow.end.y}
-                strokeWidth="6"
-                markerEnd={`url(#${arrowId}-opponent-move-arrow-head)`}
-              />
+              <>
+                <line
+                  className={opponentMoveArrowColor}
+                  x1={opponentArrow.start.x}
+                  y1={opponentArrow.start.y}
+                  x2={opponentArrow.shaftEnd.x}
+                  y2={opponentArrow.shaftEnd.y}
+                  strokeWidth={opponentArrow.strokeWidth}
+                  strokeLinecap="round"
+                />
+                <polygon
+                  points={`${opponentArrow.headStart.x},${opponentArrow.headStart.y} ${opponentArrow.tip.x},${opponentArrow.tip.y} ${opponentArrow.headEnd.x},${opponentArrow.headEnd.y}`}
+                  fill={opponentMoveArrowHeadColor}
+                />
+              </>
             )}
           </svg>
         )}

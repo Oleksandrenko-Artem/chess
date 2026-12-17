@@ -14,6 +14,7 @@ import {
   getFourPlayerRealSquare,
   isFourPlayerGame,
 } from "../../helpers/fourPlayer";
+import { getArrowGeometry } from "../../helpers/getArrowGeometry";
 import { IMAGE_SRC } from "../../constants";
 
 const ChessBoard = (props) => {
@@ -462,18 +463,6 @@ const ChessBoard = (props) => {
                 className={styles['arrows-svg']}
                 viewBox="0 0 100 100"
               >
-                <defs>
-                  <marker
-                    id="arrowhead"
-                    markerWidth="4"
-                    markerHeight="3"
-                    refX="2"
-                    refY="1.5"
-                    orient="auto"
-                  >
-                    <polygon points="0 0, 4 1.5, 0 3" fill={arrowColor} />
-                  </marker>
-                </defs>
                 {highlightedSquares.map((square, index) => {
                   const pt = getSquareCenter(square);
                   const cellSize = 100 / boardSize;
@@ -496,17 +485,27 @@ const ChessBoard = (props) => {
                 {arrows.map((arrow, index) => {
                   const startPt = getSquareCenter(arrow.start);
                   const endPt = getSquareCenter(arrow.end);
+                  const geometry = getArrowGeometry(
+                    startPt,
+                    endPt,
+                    boardSize,
+                  );
                   return (
-                    <line
-                      key={index}
-                      x1={startPt.x}
-                      y1={startPt.y}
-                      x2={endPt.x}
-                      y2={endPt.y}
-                      stroke={arrowColor}
-                      strokeWidth="6"
-                      markerEnd="url(#arrowhead)"
-                    />
+                    <React.Fragment key={index}>
+                      <line
+                        x1={geometry.start.x}
+                        y1={geometry.start.y}
+                        x2={geometry.shaftEnd.x}
+                        y2={geometry.shaftEnd.y}
+                        stroke={arrowColor}
+                        strokeWidth={geometry.strokeWidth}
+                        strokeLinecap="round"
+                      />
+                      <polygon
+                        points={`${geometry.headStart.x},${geometry.headStart.y} ${geometry.tip.x},${geometry.tip.y} ${geometry.headEnd.x},${geometry.headEnd.y}`}
+                        fill={arrowColor}
+                      />
+                    </React.Fragment>
                   );
                 })}
               </svg>
